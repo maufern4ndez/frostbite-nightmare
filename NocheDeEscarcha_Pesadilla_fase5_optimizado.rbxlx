@@ -1239,9 +1239,11 @@ local function newScare(model,hits)
 	if not jumpscare then return false end
 	local options={Model=model}
 	if hits==1 then
-		-- Primer encuentro: solo un aviso (más corto)
+		-- Primer encuentro: solo un aviso (más corto). Prioridad 2: si te atrapa la
+		-- criatura mientras se ve, su susto (prioridad 3) lo corta y sí se ve
 		options.Text="TE HA VISTO  ·  Un susto más y te atrapa"
 		options.Duration=1
+		options.Priority=2
 	end
 	return jumpscare.Play("Musguero",options)
 end
@@ -2723,6 +2725,7 @@ local current = nil       -- el susto que se está viendo: { id, priority }
 local lastEnd, lastPriority = -math.huge, 0
 local nextId = 0
 local imageFallback = {}  -- [ID] = miniatura que se usa si el ID no cargó como imagen
+local imageStatus = {}    -- [ID] = "pending" | "ok" | "failed" (ya comprobado con PreloadAsync)
 local rng = Random.new()
 
 local function lerp(a, b, k)
@@ -3056,16 +3059,33 @@ local function getAudioPlayer(content, distorted)
 end
 
 local screamToken = 0
+local activeScream = nil  -- el AudioPlayer del grito que suena ahora
+local activeFade = nil    -- su fundido de salida, si ya empezó
+
+-- Corta el grito que esté sonando, aunque sea de otro susto y con otro sonido
+local function stopScream()
+	screamToken += 1
+	if activeFade then
+		activeFade:Cancel()
+		activeFade = nil
+	end
+	if activeScream then
+		activeScream:Stop()
+		activeScream = nil
+	end
+end
+
 local function playSounds(p)
+	stopScream() -- nunca dos gritos a la vez
+	local token = screamToken
 	local scream = toContent(p.SoundId)
 	if scream ~= "" then
 		local rig = ensureAudio()
 		local audioPlayer = getAudioPlayer(scream, true)
-		screamToken += 1
-		local token = screamToken
+		activeScream = audioPlayer
 		rig.distortion.Level = math.clamp(p.SoundDistortion, 0, 1)
 		rig.distortion.Bypass = p.SoundDistortion <= 0
-		audioPlayer:Stop() -- nunca dos gritos a la vez
+		audioPlayer:Stop()
 		audioPlayer.Volume = math.clamp(p.Volume, 0, 10)
 		audioPlayer.PlaybackSpeed = math.clamp(p.PlaybackSpeed, 0.05, 20)
 		audioPlayer.TimePosition = math.max(p.SoundStart, 0)
@@ -3076,9 +3096,12 @@ local function playSounds(p)
 					return -- ya empezó otro grito: no se toca
 				end
 				local fade = TweenService:Create(audioPlayer, TweenInfo.new(0.25), { Volume = 0 })
+				activeFade = fade
 				fade:Play()
 				fade.Completed:Wait()
 				if token == screamToken then
+					activeFade = nil
+					activeScream = nil
 					audioPlayer:Stop()
 				end
 			end)
@@ -3207,9 +3230,73 @@ local function showModel(view, model)
 	return true
 end
 
+-- Comprueba con PreloadAsync que unas imágenes cargan (y las deja en memoria). Si un ID no
+-- es una imagen (suele ser el ID de un Decal), se usa su miniatura. Espera hasta acabar.
+local function checkImages(list)
+	local pending = {}
+	for _, content in ipairs(list) do
+		if content ~= "" and imageStatus[content] == nil then
+			imageStatus[content] = "pending"
+			table.insert(pending, content)
+		end
+	end
+	if #pending == 0 then
+		return
+	end
+	local thumbnails = {}
+	local ok = pcall(function()
+		ContentProvider:PreloadAsync(pending, function(content, status)
+			if status ~= Enum.AssetFetchStatus.Failure then
+				imageStatus[content] = "ok"
+				return
+			end
+			imageStatus[content] = "failed"
+			local assetId = content:match("^rbxassetid://(%d+)$")
+			if assetId then
+				-- Suele pasar al pegar el ID de un Decal en vez del de su imagen:
+				-- se usa su miniatura (se ve, aunque con menos detalle)
+				local thumbnail = ("rbxthumb://type=Asset&id=%s&w=420&h=420"):format(assetId)
+				imageFallback[content] = thumbnail
+				table.insert(thumbnails, thumbnail)
+				warn("[Jumpscare] La imagen " .. content .. " no se pudo cargar como imagen. Si es el ID de un"
+					.. " Decal, usa el ID de su imagen (Studio > Asset Manager > Images > Copy ID). Mientras,"
+					.. " se usa su miniatura.")
+			else
+				warn("[Jumpscare] No se pudo cargar la imagen " .. content)
+			end
+		end)
+	end)
+	for _, content in ipairs(pending) do
+		if imageStatus[content] == "pending" then
+			imageStatus[content] = ok and "ok" or "failed"
+		end
+	end
+	if #thumbnails > 0 then
+		pcall(function()
+			ContentProvider:PreloadAsync(thumbnails)
+		end)
+	end
+end
+
+-- La imagen que se puede mostrar ya ("" = ninguna: se ve la criatura o la cara de reserva).
+-- Un ID que no se había comprobado (por ejemplo, pasado al lanzar el susto) se comprueba
+-- aquí, esperando como mucho 0,2 s.
 local function resolveImage(value)
 	local content = toContent(value)
-	return imageFallback[content] or content
+	if content == "" then
+		return ""
+	end
+	if imageStatus[content] == nil then
+		task.spawn(checkImages, { content })
+	end
+	local deadline = os.clock() + 0.2
+	while imageStatus[content] == "pending" and os.clock() < deadline do
+		task.wait()
+	end
+	if imageFallback[content] then
+		return imageFallback[content]
+	end
+	return imageStatus[content] == "ok" and content or ""
 end
 
 ---------------------------------------------------------------------------
@@ -3226,6 +3313,9 @@ local function run(id, p, profileName, fx)
 
 	-- Qué se ve: la imagen, la criatura en 3D o la cara de reserva
 	local imageContent = resolveImage(p.ImageId)
+	if not current or current.id ~= id then
+		return -- mientras se comprobaba la imagen llegó otro susto más importante
+	end
 	local mode = "face"
 	if imageContent ~= "" then
 		mode = "image"
@@ -3550,31 +3640,7 @@ function Jumpscare.Preload()
 			table.insert(images, image)
 		end
 	end
-	if #images == 0 then
-		return
-	end
-	local thumbnails = {}
-	ContentProvider:PreloadAsync(images, function(content, status)
-		if status ~= Enum.AssetFetchStatus.Failure then
-			return
-		end
-		local assetId = content:match("^rbxassetid://(%d+)$")
-		if assetId then
-			-- Suele pasar al pegar el ID de un Decal en vez el de su imagen:
-			-- se usa su miniatura (se ve, aunque con menos detalle)
-			local thumbnail = ("rbxthumb://type=Asset&id=%s&w=420&h=420"):format(assetId)
-			imageFallback[content] = thumbnail
-			table.insert(thumbnails, thumbnail)
-			warn("[Jumpscare] La imagen " .. content .. " no se pudo cargar como imagen. Si es el ID de un"
-				.. " Decal, usa el ID de su imagen (Studio > Asset Manager > Images > Copy ID). Mientras,"
-				.. " se usa su miniatura.")
-		else
-			warn("[Jumpscare] No se pudo cargar la imagen " .. content)
-		end
-	end)
-	if #thumbnails > 0 then
-		ContentProvider:PreloadAsync(thumbnails)
-	end
+	checkImages(images)
 end
 
 return Jumpscare
