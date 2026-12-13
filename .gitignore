@@ -1,0 +1,7 @@
+# Bloqueo temporal de Roblox Studio mientras el place está abierto
+*.rbxlx.lock
+*.rbxl.lock
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store

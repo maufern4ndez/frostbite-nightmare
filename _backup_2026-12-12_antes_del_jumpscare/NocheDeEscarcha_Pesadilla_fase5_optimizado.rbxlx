@@ -1,0 +1,4964 @@
+<roblox version="4">
+  <Item class="ReplicatedStorage">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="ModuleScript">
+      <Properties>
+        <string name="Name">GameConfig</string>
+        <ProtectedString name="Source">--[[
+	GameConfig  ·  ModuleScript  ·  ReplicatedStorage  ·  Fase 5
+	Todos los valores ajustables del prototipo están aquí.
+	Lo leen el servidor y los clientes: no pongas nada secreto.
+]]
+
+local GameConfig = {}
+
+GameConfig.Version = 4 -- los scripts comprueban que este archivo sea de su fase (la fase 5 no cambió nada aquí)
+
+---------------------------------------------------------------------------
+-- LINTERNA Y BATERÍA
+---------------------------------------------------------------------------
+GameConfig.Flashlight = {
+	-- Segundos de luz acumulada (solo se gastan con la linterna encendida).
+	-- Cada partida empieza con la batería llena.
+	BaseBatterySeconds = 90,        -- todos los jugadores
+	ExtendedBatterySeconds = 135,   -- quien tenga el Game Pass de batería extendida
+	DrainPerSecond = 1,             -- batería que se gasta por cada segundo encendida
+
+	-- Controles
+	ToggleKey = Enum.KeyCode.F,                  -- teclado
+	ToggleGamepadButton = Enum.KeyCode.ButtonY,  -- mando
+	ToggleCooldown = 0.25,                       -- segundos mínimos entre pulsaciones
+
+	-- Aspecto de la luz (SpotLight)
+	Brightness = 2.2,
+	Range = 50,                     -- distancia que alcanza la luz, en studs
+	Angle = 50,                     -- apertura del cono, en grados
+	Color = Color3.fromRGB(255, 240, 210),
+	Shadows = true,                 -- la linterna proyecta sombras
+
+	-- Dónde nace la luz
+	LocalOffset = CFrame.new(0.35, -0.3, -0.3),    -- la tuya, respecto a tu cámara
+	RemoteOffset = CFrame.new(0.35, -0.1, -0.65),  -- la que ven los demás, respecto a tu cabeza
+	AimSendRate = 12,               -- veces por segundo que se envía hacia dónde miras
+
+	-- Batería baja
+	LowBatteryFraction = 0.25,      -- por debajo de este porcentaje la barra se pone roja
+	FlickerBelowFraction = 0.15,    -- por debajo de este porcentaje la luz parpadea
+
+	-- Sonido del interruptor (provisional). Puedes cambiarlo por un audio de la
+	-- Creator Store, por ejemplo: ClickSoundId = "rbxassetid://123456789",
+	ClickSoundId = "rbxasset://sounds/volume_slider.ogg",
+}
+
+---------------------------------------------------------------------------
+-- GAME PASS DE BATERÍA EXTENDIDA
+---------------------------------------------------------------------------
+GameConfig.GamePass = {
+	ExtendedBatteryId = 0,          -- ID del Game Pass cuando lo crees (0 = todavía no hay)
+	StudioTestExtended = false,     -- true = en Studio todos tienen batería extendida, sin comprar
+}
+
+---------------------------------------------------------------------------
+-- PILAS (recargas gratis repartidas por el mapa)
+---------------------------------------------------------------------------
+GameConfig.BatteryPickups = {
+	Tag = "BatteryPickup",          -- etiqueta (Tag) que convierte una Part en pila
+	RechargeSeconds = 45,           -- segundos de luz que da cada pila
+	RespawnSeconds = 60,            -- segundos hasta que reaparece (0 = no reaparece)
+	HoldDuration = 0.4,             -- segundos manteniendo E (o el dedo) para recogerla
+	MaxDistance = 8,                -- distancia máxima para recogerla
+	SoundId = "rbxasset://sounds/volume_slider.ogg", -- provisional
+	SoundPlaybackSpeed = 1.5,       -- pon 1 si cambias el sonido por otro
+}
+
+---------------------------------------------------------------------------
+-- LOBBY Y SALAS
+---------------------------------------------------------------------------
+GameConfig.Lobby = {
+	RoomCapacity = 4,               -- jugadores por sala
+	CountdownSeconds = 20,          -- cuenta atrás desde que alguien pulsa «Estoy listo»
+	ReadyCountdownSeconds = 3,      -- si todos están listos, la partida empieza en estos segundos
+	LateJoinSeconds = 5,            -- si alguien entra tarde, quedan al menos estos segundos
+}
+
+---------------------------------------------------------------------------
+-- PARTIDA
+---------------------------------------------------------------------------
+GameConfig.Match = {
+	MapName = "TestBuilding",       -- modelo dentro de ServerStorage &gt; Maps
+	TimeLimitSeconds = 600,         -- 0 = sin límite de tiempo
+	ExitOpenAtStart = false,        -- false = la salida empieza cerrada y la abren los fusibles
+	SlotOrigin = Vector3.new(2000, 0, 0), -- dónde se colocan las copias del mapa
+	SlotSpacing = 300,              -- distancia entre copias (una por cada partida a la vez)
+}
+
+---------------------------------------------------------------------------
+-- FUSIBLES (abren la salida)
+---------------------------------------------------------------------------
+GameConfig.Fuses = {
+	Required = 3,                   -- fusibles que hay que colocar para abrir la salida (mínimo 1)
+	MaxCarried = 3,                 -- cuántos puede llevar cada jugador a la vez
+	HoldDuration = 0.5,             -- segundos manteniendo E (o el dedo) para recoger o colocar
+	MinSpawnDistance = 20,          -- distancia mínima entre un fusible y los puntos de aparición
+	MinSeparation = 15,             -- distancia mínima entre fusibles
+	SoundId = "rbxasset://sounds/volume_slider.ogg", -- provisional (recoger, colocar, abrir)
+}
+
+---------------------------------------------------------------------------
+-- CRIATURA (patrulla el edificio y persigue)
+---------------------------------------------------------------------------
+GameConfig.Creature = {
+	Enabled = true,                 -- false = partidas sin criatura
+	DisplayName = "El Acechador",   -- nombre provisional
+	SpawnDelay = 20,                -- segundos desde que empieza la partida hasta que despierta
+	PatrolSpeed = 9,                -- paseando (los jugadores andan a 16)
+	SearchSpeed = 12,               -- buscando por donde te perdió
+	ChaseSpeed = 17,                -- persiguiendo: algo más rápida que tú
+	SightRange = 16,                -- te ve a esta distancia si vas a oscuras...
+	SightRangeLit = 40,             -- ...y a esta si llevas la linterna encendida
+	FieldOfView = 100,              -- grados que abarca su vista
+	HearRange = 7,                  -- te oye aunque no te vea (salvo si estás escondido)
+	LoseTime = 4,                   -- segundos sin verte hasta que pierde el rastro
+	SearchTime = 8,                 -- segundos que busca por donde te perdió
+	CatchDistance = 4,              -- distancia a la que te atrapa
+	DirectChaseRange = 24,          -- persiguiendo: si te ve a menos de esto y sin nada en medio, va recto
+	                                -- sin calcular camino (ahorra servidor). 0 = siempre calcula camino
+	-- Sonidos provisionales (cámbialos por audios de la Creator Store)
+	FootstepsSoundId = "rbxasset://sounds/action_footsteps_plastic.mp3",
+	AlertSoundId = "rbxasset://sounds/impact_explosion_03.mp3",
+	HeartbeatSoundId = "rbxasset://sounds/action_jump_land.mp3",
+}
+
+---------------------------------------------------------------------------
+-- ESCONDITES (armarios)
+---------------------------------------------------------------------------
+GameConfig.Hiding = {
+	HoldDuration = 0.3,             -- segundos manteniendo E para esconderse o salir
+}
+
+---------------------------------------------------------------------------
+-- OSCURIDAD
+---------------------------------------------------------------------------
+GameConfig.Darkness = {
+	ClockTime = 0,                         -- medianoche
+	Ambient = Color3.fromRGB(7, 7, 10),    -- luz mínima del mundo (0, 0, 0 = negro total)
+	ExposureCompensation = 0,              -- más negativo = más oscuro
+	FogEnd = 120,                          -- a partir de esta distancia todo es negro
+	-- Corrección de color: tono frío y apagado
+	Contrast = 0.12,
+	Saturation = -0.35,
+	TintColor = Color3.fromRGB(220, 226, 255),
+	-- Rendimiento (sobre todo en móviles). Los valores de ahora son los de siempre.
+	PrioritizeLightingQuality = true,      -- false = Roblox puede bajar la calidad de luz para ir más fluido
+	LobbyLampShadows = true,               -- false = las farolas del lobby no proyectan sombras
+}
+
+return GameConfig
+</ProtectedString>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Script">
+      <Properties>
+        <string name="Name">DarknessSetup</string>
+        <ProtectedString name="Source">--[[
+	DarknessSetup  ·  Script  ·  ServerScriptService
+	Oscurece el mundo al pulsar Play. En modo edición sigues viendo con luz
+	para construir cómodo; estos cambios desaparecen al detener la prueba.
+]]
+
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
+local D = Config.Darkness
+
+-- Iluminación realista: las luces locales (las linternas) proyectan sombras.
+-- Sustituye a la antigua opción Technology = Future.
+local styleOk = pcall(function()
+	Lighting.LightingStyle = Enum.LightingStyle.Realistic
+	-- true = calidad de luz antes que distancia de visión (GameConfig.Darkness)
+	Lighting.PrioritizeLightingQuality = D.PrioritizeLightingQuality ~= false
+end)
+if not styleOk then
+	warn("[DarknessSetup] Esta versión no tiene LightingStyle: pon Lighting &gt; Technology = Future a mano.")
+end
+
+Lighting.ClockTime = D.ClockTime
+Lighting.Brightness = 0                 -- sin sol ni luna
+Lighting.Ambient = D.Ambient
+Lighting.OutdoorAmbient = D.Ambient
+Lighting.EnvironmentDiffuseScale = 0    -- el cielo no ilumina
+Lighting.EnvironmentSpecularScale = 0
+Lighting.ExposureCompensation = D.ExposureCompensation
+Lighting.GlobalShadows = true
+Lighting.FogColor = Color3.new(0, 0, 0)
+Lighting.FogStart = 0
+Lighting.FogEnd = D.FogEnd
+
+-- Un Atmosphere anula la niebla y aclara el ambiente: se quita durante la partida
+for _, child in ipairs(Lighting:GetChildren()) do
+	if child:IsA("Atmosphere") or child:IsA("SunRaysEffect") then
+		child:Destroy()
+	end
+end
+
+local colorCorrection = Instance.new("ColorCorrectionEffect")
+colorCorrection.Name = "HorrorColor"
+colorCorrection.Contrast = D.Contrast
+colorCorrection.Saturation = D.Saturation
+colorCorrection.TintColor = D.TintColor
+colorCorrection.Parent = Lighting
+
+-- Sombras de las farolas del lobby (GameConfig.Darkness.LobbyLampShadows). El lobby lo puede
+-- construir MatchServer al pulsar Play, así que se espera a que exista.
+if D.LobbyLampShadows == false then
+	task.spawn(function()
+		local lobby = workspace:WaitForChild("Lobby", 60)
+		local lamps = lobby and lobby:WaitForChild("Lamps", 10)
+		if lamps then
+			for _, light in ipairs(lamps:GetDescendants()) do
+				if light:IsA("Light") then
+					light.Shadows = false
+				end
+			end
+		end
+	end)
+end
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="Script">
+      <Properties>
+        <string name="Name">FlashlightServer</string>
+        <ProtectedString name="Source">--[[
+	FlashlightServer  ·  Script  ·  ServerScriptService
+	El servidor manda: guarda la batería de cada jugador, decide si la linterna
+	puede encenderse, la gasta mientras está encendida, aplica las recargas de
+	las pilas y comprueba quién tiene el Game Pass de batería extendida.
+	Fase 2: cada partida empieza con la batería llena y la linterna apagada
+	(lo indica el atributo InMatch, que pone MatchServer).
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local CollectionService = game:GetService("CollectionService")
+
+local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
+local FL = Config.Flashlight
+local PASS = Config.GamePass
+local PICKUP = Config.BatteryPickups
+-- Igual que ShopServer: si el ID se escribió con comillas, se sigue entendiendo como número
+local PASS_ID = tonumber(PASS.ExtendedBatteryId) or 0
+
+local ATTACHMENT_NAME = "FlashlightAttachment"
+local LIGHT_NAME = "Flashlight"
+local MAX_PITCH = math.rad(80)
+
+---------------------------------------------------------------------------
+-- RemoteEvents: se crean solos al pulsar Play (no los crees a mano)
+---------------------------------------------------------------------------
+local function getOrCreate(parent, className, name)
+	local object = parent:FindFirstChild(name)
+	if not object then
+		object = Instance.new(className)
+		object.Name = name
+		object.Parent = parent
+	end
+	return object
+end
+
+local remotes = getOrCreate(ReplicatedStorage, "Folder", "FlashlightRemotes")
+local toggleRemote = getOrCreate(remotes, "RemoteEvent", "ToggleFlashlight")
+local aimRemote = getOrCreate(remotes, "UnreliableRemoteEvent", "FlashlightAim")
+local notifyRemote = getOrCreate(remotes, "RemoteEvent", "FlashlightNotify")
+remotes:SetAttribute("FlashlightServerVersion", 2) -- MatchServer comprueba que este script sea de la fase 2
+
+---------------------------------------------------------------------------
+-- Estado de cada jugador (solo vive en el servidor)
+---------------------------------------------------------------------------
+local states = {}
+
+local function notify(player, text)
+	notifyRemote:FireClient(player, text)
+end
+
+-- Publica la batería como atributo del jugador, redondeada a décimas
+local function pushBattery(player, state)
+	local rounded = math.floor(state.battery * 10 + 0.5) / 10
+	if rounded ~= state.lastSent then
+		state.lastSent = rounded
+		player:SetAttribute("Battery", rounded)
+	end
+end
+
+local function getAttachment(player)
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	return head and head:FindFirstChild(ATTACHMENT_NAME)
+end
+
+local function setLightOn(player, on)
+	local state = states[player]
+	if not state then
+		return
+	end
+	state.on = on
+	player:SetAttribute("FlashlightOn", on)
+
+	local attachment = getAttachment(player)
+	local light = attachment and attachment:FindFirstChild(LIGHT_NAME)
+	if light then
+		light.Enabled = on
+	end
+end
+
+local function canUseFlashlight(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid.Health &gt; 0 and getAttachment(player) ~= nil
+end
+
+---------------------------------------------------------------------------
+-- Game Pass de batería extendida
+---------------------------------------------------------------------------
+local function ownsExtendedBattery(player)
+	if RunService:IsStudio() and PASS.StudioTestExtended then
+		return true
+	end
+	if PASS_ID == 0 then
+		return false
+	end
+	local ok, result = pcall(function()
+		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, PASS_ID)
+	end)
+	if not ok then
+		warn("[Linterna] No se pudo comprobar el Game Pass de " .. player.Name .. ": " .. tostring(result))
+		return false
+	end
+	return result == true
+end
+
+local function grantExtendedBattery(player)
+	local state = states[player]
+	if not state or state.extended then
+		return
+	end
+	state.extended = true
+	local bonus = FL.ExtendedBatterySeconds - state.max
+	state.max = FL.ExtendedBatterySeconds
+	state.battery = math.clamp(state.battery + bonus, 0, state.max)
+	player:SetAttribute("BatteryMax", state.max)
+	player:SetAttribute("HasExtendedBattery", true)
+	pushBattery(player, state)
+	print("[Linterna] " .. player.Name .. " tiene batería extendida: " .. state.max .. " s")
+end
+
+-- Si alguien compra el pase durante la partida, se le aplica al momento
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, gamePassId, wasPurchased)
+	if wasPurchased and PASS_ID ~= 0 and gamePassId == PASS_ID then
+		grantExtendedBattery(player)
+	end
+end)
+
+---------------------------------------------------------------------------
+-- La linterna va en la cabeza del personaje: así todos ven su luz
+---------------------------------------------------------------------------
+local function mountFlashlight(player, head)
+	local old = head:FindFirstChild(ATTACHMENT_NAME)
+	if old then
+		old:Destroy()
+	end
+
+	local attachment = Instance.new("Attachment")
+	attachment.Name = ATTACHMENT_NAME
+	attachment.CFrame = FL.RemoteOffset
+
+	local light = Instance.new("SpotLight")
+	light.Name = LIGHT_NAME
+	light.Face = Enum.NormalId.Front -- en un Attachment, Front es su eje -Z (hacia delante)
+	light.Brightness = FL.Brightness
+	light.Range = FL.Range
+	light.Angle = FL.Angle
+	light.Color = FL.Color
+	light.Shadows = FL.Shadows
+	local state = states[player]
+	light.Enabled = state ~= nil and state.on == true
+	light.Parent = attachment
+
+	attachment.Parent = head
+end
+
+local function onCharacterAdded(player, character)
+	setLightOn(player, false) -- al reaparecer empieza apagada; la batería se conserva
+
+	local head = character:WaitForChild("Head", 10)
+	if head then
+		mountFlashlight(player, head)
+	end
+	-- Si Roblox sustituye la cabeza al cargar el avatar, se vuelve a montar
+	character.ChildAdded:Connect(function(child)
+		if child.Name == "Head" and child:IsA("BasePart") then
+			mountFlashlight(player, child)
+		end
+	end)
+
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if humanoid then
+		humanoid.Died:Connect(function()
+			if player.Character == character then
+				setLightOn(player, false)
+			end
+		end)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Entrada y salida de jugadores
+---------------------------------------------------------------------------
+local function onPlayerAdded(player)
+	if states[player] then
+		return
+	end
+	local state = {
+		battery = FL.BaseBatterySeconds,
+		max = FL.BaseBatterySeconds,
+		on = false,
+		extended = false,
+		lastToggle = 0,
+		lastAim = 0,
+		lastSent = -1,
+	}
+	states[player] = state
+	player:SetAttribute("BatteryMax", state.max)
+	player:SetAttribute("HasExtendedBattery", false)
+	player:SetAttribute("FlashlightOn", false)
+	pushBattery(player, state)
+
+	player.CharacterAdded:Connect(function(character)
+		onCharacterAdded(player, character)
+	end)
+	if player.Character then
+		task.spawn(onCharacterAdded, player, player.Character)
+	end
+
+	-- Al entrar en una partida, batería llena; al entrar o salir, linterna apagada
+	player:GetAttributeChangedSignal("InMatch"):Connect(function()
+		if player:GetAttribute("InMatch") == true then
+			state.battery = state.max
+			pushBattery(player, state)
+		end
+		setLightOn(player, false)
+	end)
+
+	-- Comprobar el Game Pass (la respuesta puede tardar un momento)
+	if ownsExtendedBattery(player) and states[player] == state then
+		grantExtendedBattery(player)
+	end
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(onPlayerAdded, player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	states[player] = nil
+end)
+
+---------------------------------------------------------------------------
+-- Encender / apagar: lo pide el cliente, decide el servidor
+---------------------------------------------------------------------------
+toggleRemote.OnServerEvent:Connect(function(player)
+	local state = states[player]
+	if not state then
+		return
+	end
+	local now = os.clock()
+	if now - state.lastToggle &lt; 0.1 then
+		return -- protección contra spam
+	end
+	state.lastToggle = now
+
+	if state.on then
+		setLightOn(player, false)
+	elseif state.battery &lt;= 0 then
+		notify(player, "Sin batería. Busca una pila o a un compañero.")
+	elseif canUseFlashlight(player) then
+		setLightOn(player, true)
+	end
+end)
+
+-- El cliente envía si mira arriba o abajo, para orientar la luz que ven los demás
+aimRemote.OnServerEvent:Connect(function(player, pitch)
+	local state = states[player]
+	if not state or type(pitch) ~= "number" or pitch ~= pitch then
+		return
+	end
+	local now = os.clock()
+	if now - state.lastAim &lt; 0.5 / FL.AimSendRate then
+		return
+	end
+	state.lastAim = now
+
+	local attachment = getAttachment(player)
+	if attachment then
+		pitch = math.clamp(pitch, -MAX_PITCH, MAX_PITCH)
+		attachment.CFrame = FL.RemoteOffset * CFrame.Angles(pitch, 0, 0)
+	end
+end)
+
+---------------------------------------------------------------------------
+-- Gasto de batería: solo mientras la linterna está encendida
+---------------------------------------------------------------------------
+RunService.Heartbeat:Connect(function(dt)
+	for player, state in pairs(states) do
+		if state.on then
+			state.battery = math.max(0, state.battery - dt * FL.DrainPerSecond)
+			pushBattery(player, state)
+			if state.battery &lt;= 0 then
+				setLightOn(player, false)
+				notify(player, "Tu linterna se ha quedado sin batería.")
+			end
+		end
+	end
+end)
+
+---------------------------------------------------------------------------
+-- Pilas: cualquier Part con la etiqueta BatteryPickup
+---------------------------------------------------------------------------
+local function setPickupAvailable(part, available)
+	part:SetAttribute("Taken", not available)
+	if available then
+		part.Transparency = part:GetAttribute("BaseTransparency") or 0
+	else
+		part.Transparency = 1
+	end
+	for _, child in ipairs(part:GetDescendants()) do
+		if child:IsA("Light") or child:IsA("ProximityPrompt") then
+			child.Enabled = available
+		end
+	end
+end
+
+local function setupPickup(part)
+	-- Solo las pilas que están en el mundo: las de la plantilla de ServerStorage se
+	-- preparan cuando su copia entra en Workspace al empezar una partida
+	if not part:IsDescendantOf(workspace) or part:FindFirstChild("BatteryPrompt") then
+		return
+	end
+	if not part:IsA("BasePart") then
+		warn("[Linterna] La etiqueta " .. PICKUP.Tag .. " solo funciona en Parts: " .. part:GetFullName())
+		return
+	end
+	part:SetAttribute("BaseTransparency", part.Transparency)
+
+	local sound = Instance.new("Sound")
+	sound.Name = "PickupSound"
+	sound.SoundId = PICKUP.SoundId
+	sound.PlaybackSpeed = PICKUP.SoundPlaybackSpeed
+	sound.Volume = 0.8
+	sound.RollOffMaxDistance = 40
+	sound.Parent = part
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "BatteryPrompt"
+	prompt.ObjectText = "Pila"
+	prompt.ActionText = "Recoger (+" .. PICKUP.RechargeSeconds .. " s)"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = PICKUP.HoldDuration
+	prompt.MaxActivationDistance = PICKUP.MaxDistance
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = part
+
+	prompt.Triggered:Connect(function(player)
+		local state = states[player]
+		if not state or part:GetAttribute("Taken") then
+			return
+		end
+		-- El servidor comprueba la distancia: no se fía del cliente
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not root or (root.Position - part.Position).Magnitude &gt; PICKUP.MaxDistance + 6 then
+			return
+		end
+		if state.battery &gt;= state.max - 0.5 then
+			notify(player, "Tu batería ya está llena.")
+			return
+		end
+
+		local before = state.battery
+		state.battery = math.min(state.max, state.battery + PICKUP.RechargeSeconds)
+		pushBattery(player, state)
+		notify(player, "+" .. math.floor(state.battery - before + 0.5) .. " s de batería")
+		sound:Play()
+
+		setPickupAvailable(part, false)
+		if PICKUP.RespawnSeconds &gt; 0 then
+			task.delay(PICKUP.RespawnSeconds, function()
+				if part.Parent then
+					setPickupAvailable(part, true)
+				end
+			end)
+		end
+	end)
+end
+
+for _, part in ipairs(CollectionService:GetTagged(PICKUP.Tag)) do
+	setupPickup(part)
+end
+CollectionService:GetInstanceAddedSignal(PICKUP.Tag):Connect(setupPickup)
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="Script">
+      <Properties>
+        <string name="Name">MatchServer</string>
+        <ProtectedString name="Source">--[[
+	MatchServer  ·  Script  ·  ServerScriptService  ·  Fase 2
+	Salas del lobby y ciclo de cada partida:
+	  · Entras andando en la zona de color de una sala para unirte (máx. 4) y
+	    sales andando.
+	  · En el centro de la sala aparece «Estoy listo» (E, tocar, o X en el mando).
+	    Cuando alguien está listo empieza la cuenta atrás; si todos lo están, 3 s.
+	  · Al llegar a 0, el grupo entra en su propia copia del edificio.
+	  · Escapar por la salida, caer o agotar el tiempo te devuelve al lobby.
+	  · Si al pulsar Play falta el lobby o el mapa, ejecuta BuildPrototype él mismo.
+	Contrato con los demás scripts (atributos):
+	  · Jugador: InMatch (true = vivo dentro de una partida), MatchId (0 = ninguna),
+	    RoomId ("" = ninguna), Ready.
+	  · Mapa de cada partida (Workspace &gt; Matches &gt; Match_&lt;id&gt;): MatchId, ExitOpen,
+	    State ("starting" | "running" | "ended"), StartedAt y EndsAt
+	    (en tiempo de workspace:GetServerTimeNow()).
+	  · Para matar a un jugador (fase 4): Humanoid.Health = 0.
+	  · Todo lo que pertenezca a una partida va DENTRO de su mapa: se borra con él.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
+if (Config.Version or 1) &lt; 2 or not Config.Lobby or not Config.Match then
+	error("[MatchServer] GameConfig es de la fase 1: reemplaza todo su contenido por el de la fase 2.")
+end
+local LOBBY = Config.Lobby
+local MATCH = Config.Match
+
+-- Si falta el lobby o el mapa, se construyen al arrancar con BuildPrototype (así funciona
+-- aunque no lo hayas ejecutado desde la Command Bar; lo que ya existe no se toca)
+do
+	local maps = ServerStorage:FindFirstChild("Maps")
+	local hasWorld = workspace:FindFirstChild("Lobby") ~= nil
+		and maps ~= nil
+		and maps:FindFirstChild(MATCH.MapName) ~= nil
+	local builder = ServerStorage:FindFirstChild("BuildPrototype")
+	if not hasWorld and builder and builder:IsA("ModuleScript") then
+		local ok, err = pcall(function()
+			require(builder)()
+		end)
+		if not ok then
+			warn("[MatchServer] BuildPrototype no pudo construir el mundo: " .. tostring(err))
+		end
+	end
+end
+
+local TICK = 0.2       -- segundos entre comprobaciones
+local LEAVE_TICKS = 4  -- comprobaciones seguidas fuera de la zona para salir (~0,8 s: saltar no te saca)
+
+---------------------------------------------------------------------------
+-- Carpetas y canal de avisos (se crean solos al pulsar Play)
+---------------------------------------------------------------------------
+local function getOrCreate(parent, className, name)
+	local object = parent:FindFirstChild(name)
+	if not object then
+		object = Instance.new(className)
+		object.Name = name
+		object.Parent = parent
+	end
+	return object
+end
+
+-- Los avisos usan el mismo canal que la linterna (lo crea el script que arranque antes)
+local flashlightRemotes = getOrCreate(ReplicatedStorage, "Folder", "FlashlightRemotes")
+local notifyRemote = getOrCreate(flashlightRemotes, "RemoteEvent", "FlashlightNotify")
+local matchesFolder = getOrCreate(workspace, "Folder", "Matches")
+
+local lastNotify = {} -- [jugador] = momento del último aviso (para no pisar mensajes)
+
+local function notify(player, text)
+	if player.Parent == Players then
+		lastNotify[player] = os.clock()
+		notifyRemote:FireClient(player, text)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Utilidades
+---------------------------------------------------------------------------
+local function getRoot(player)
+	local character = player.Character
+	return character and character:FindFirstChild("HumanoidRootPart")
+end
+
+local function getHumanoid(player)
+	local character = player.Character
+	return character and character:FindFirstChildOfClass("Humanoid")
+end
+
+local function isAlive(player)
+	local humanoid = getHumanoid(player)
+	return humanoid ~= nil and humanoid.Health &gt; 0
+end
+
+-- ¿Está la posición dentro de la Part en planta, y entre minY y maxY respecto a su centro?
+local function isInside(part, position, minY, maxY)
+	local relative = part.CFrame:PointToObjectSpace(position)
+	local half = part.Size / 2
+	return math.abs(relative.X) &lt;= half.X
+		and math.abs(relative.Z) &lt;= half.Z
+		and relative.Y &gt;= minY
+		and relative.Y &lt;= maxY
+end
+
+local function getLobbySpawnCFrame()
+	local lobby = workspace:FindFirstChild("Lobby")
+	local spawnPad = lobby and lobby:FindFirstChild("LobbySpawn")
+	if spawnPad and spawnPad:IsA("BasePart") then
+		return spawnPad.CFrame
+	end
+	for _, object in ipairs(workspace:GetDescendants()) do
+		if object:IsA("SpawnLocation") then
+			return object.CFrame
+		end
+	end
+	return CFrame.new(0, 5, 0)
+end
+
+-- Avisa en Output (ventana del servidor) de los errores de montaje más comunes
+local function checkSetup()
+	local problems = {}
+	local lobby = workspace:FindFirstChild("Lobby")
+	if not (lobby and lobby:FindFirstChild("Rooms")) then
+		table.insert(problems, "falta Workspace &gt; Lobby &gt; Rooms: ejecuta BuildPrototype")
+	end
+	local maps = ServerStorage:FindFirstChild("Maps")
+	local template = maps and maps:FindFirstChild(MATCH.MapName)
+	if not template then
+		table.insert(problems, "falta ServerStorage &gt; Maps &gt; " .. MATCH.MapName .. ": ejecuta BuildPrototype")
+	elseif not template:IsA("Model") then
+		table.insert(problems, "ServerStorage &gt; Maps &gt; " .. MATCH.MapName .. " tiene que ser un Model")
+	else
+		for _, name in ipairs({ "PlayerSpawns", "ExitZone", "ExitDoor" }) do
+			if not template:FindFirstChild(name) then
+				table.insert(problems, "al mapa " .. MATCH.MapName .. " le falta " .. name)
+			end
+		end
+	end
+	if workspace:FindFirstChild(MATCH.MapName) then
+		table.insert(problems, "hay un " .. MATCH.MapName .. " en Workspace: devuélvelo a ServerStorage &gt; Maps")
+	end
+	if workspace:FindFirstChild("TestRoom") then
+		table.insert(problems, "Workspace &gt; TestRoom es de la fase 1: ejecuta BuildPrototype para guardarla")
+	end
+	local activeSpawns = 0
+	for _, object in ipairs(workspace:GetDescendants()) do
+		if object:IsA("SpawnLocation") and object.Enabled then
+			activeSpawns = activeSpawns + 1
+		end
+	end
+	if activeSpawns ~= 1 then
+		table.insert(problems, "debe haber un solo SpawnLocation activo en Workspace (hay " .. activeSpawns .. ")")
+	end
+	for _, problem in ipairs(problems) do
+		warn("[MatchServer] Revisa el montaje: " .. problem)
+	end
+	-- El FlashlightServer de la fase 2 se identifica con este atributo
+	task.delay(3, function()
+		if (flashlightRemotes:GetAttribute("FlashlightServerVersion") or 1) &lt; 2 then
+			warn("[MatchServer] Revisa el montaje: FlashlightServer es de la fase 1; pega la versión de la fase 2")
+		end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- Estado
+---------------------------------------------------------------------------
+local rooms = {}            -- salas del lobby
+local playerRoom = {}       -- [jugador] = sala en la que espera
+local outsideTicks = {}     -- [jugador] = comprobaciones seguidas fuera de su sala
+local lastFullWarning = {}  -- [jugador] = último aviso de "sala llena"
+local busy = {}             -- [jugador] = true desde que su sala arranca hasta que vuelve al lobby
+local matches = {}          -- [id] = partida
+local usedSlots = {}        -- huecos del mundo ocupados por copias del mapa
+local nextMatchId = 0
+
+---------------------------------------------------------------------------
+-- Salas
+---------------------------------------------------------------------------
+local function roomName(room)
+	return room.model:GetAttribute("DisplayName") or room.model.Name
+end
+
+local function countReady(room)
+	local ready = 0
+	for _, member in ipairs(room.members) do
+		if member:GetAttribute("Ready") == true then
+			ready = ready + 1
+		end
+	end
+	return ready
+end
+
+local function refreshRoom(room)
+	local count = #room.members
+	local ready = countReady(room)
+	local seconds = -1
+	if room.countdown then
+		seconds = math.max(0, math.ceil(room.countdown))
+	end
+	room.model:SetAttribute("Count", count)
+	room.model:SetAttribute("ReadyCount", ready)
+	room.model:SetAttribute("Countdown", seconds)
+	if room.status then
+		if count == 0 then
+			room.status.Text = "Entra para jugar"
+		elseif seconds &lt; 0 then
+			room.status.Text = count .. "/" .. room.capacity .. "  ·  falta «Estoy listo»"
+		elseif ready == count then
+			room.status.Text = "¡Todos listos!  " .. seconds .. " s"
+		else
+			room.status.Text = count .. "/" .. room.capacity .. "  ·  listos " .. ready .. "  ·  " .. seconds .. " s"
+		end
+	end
+end
+
+local function stopCountdown(room)
+	room.countdown = nil
+	room.lateJoined = {}
+end
+
+local function joinRoom(room, player)
+	table.insert(room.members, player)
+	playerRoom[player] = room
+	outsideTicks[player] = 0
+	player:SetAttribute("Ready", false)
+	player:SetAttribute("RoomId", room.model.Name)
+	-- Margen para quien llega tarde (una vez por cuenta atrás, para que nadie la alargue sin fin)
+	if room.countdown and not room.lateJoined[player] then
+		room.lateJoined[player] = true
+		room.countdown = math.max(room.countdown, LOBBY.LateJoinSeconds)
+	end
+	if os.clock() - (lastNotify[player] or 0) &gt; 2.5 then -- no pisar un aviso reciente
+		notify(player, roomName(room) .. ": pulsa «Estoy listo» en el centro cuando queráis empezar")
+	end
+	refreshRoom(room)
+end
+
+local function leaveRoom(player)
+	local room = playerRoom[player]
+	if not room then
+		return
+	end
+	local index = table.find(room.members, player)
+	if index then
+		table.remove(room.members, index)
+	end
+	playerRoom[player] = nil
+	outsideTicks[player] = nil
+	player:SetAttribute("RoomId", "")
+	player:SetAttribute("Ready", false)
+	if countReady(room) == 0 then
+		stopCountdown(room) -- nadie listo: se para la cuenta atrás
+	end
+	refreshRoom(room)
+end
+
+local function onReadyPrompt(room, player)
+	if busy[player] then
+		return
+	end
+	if playerRoom[player] ~= room then
+		notify(player, "Entra en la zona de color de la sala para unirte")
+		return
+	end
+	if player:GetAttribute("Ready") == true then
+		return
+	end
+	player:SetAttribute("Ready", true)
+	if not room.countdown then
+		room.countdown = LOBBY.CountdownSeconds
+		room.lateJoined = {}
+	end
+	if countReady(room) == #room.members then
+		room.countdown = math.min(room.countdown, LOBBY.ReadyCountdownSeconds)
+	else
+		notify(player, "Listo. Empieza cuando todos estén listos o al acabar la cuenta atrás")
+	end
+	refreshRoom(room)
+end
+
+local function setupRooms()
+	local lobby = workspace:FindFirstChild("Lobby")
+	local folder = lobby and lobby:FindFirstChild("Rooms")
+	if not folder then
+		return
+	end
+	for _, model in ipairs(folder:GetChildren()) do
+		local zone = model:FindFirstChild("Zone")
+		if zone and zone:IsA("BasePart") then
+			local sign = model:FindFirstChild("Sign")
+			local gui = sign and sign:FindFirstChildOfClass("SurfaceGui")
+			local room = {
+				model = model,
+				zone = zone,
+				status = gui and gui:FindFirstChild("Status"),
+				capacity = LOBBY.RoomCapacity,
+				members = {},
+				countdown = nil,
+				lateJoined = {}, -- [jugador] = true si ya recibió el margen de llegada tarde
+			}
+			model:SetAttribute("Capacity", room.capacity)
+
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.Name = "ReadyPrompt"
+			prompt.ActionText = "Estoy listo"
+			prompt.ObjectText = roomName(room)
+			prompt.KeyboardKeyCode = Enum.KeyCode.E
+			prompt.HoldDuration = 0.3
+			prompt.MaxActivationDistance = 10
+			prompt.RequiresLineOfSight = false
+			prompt.Parent = model:FindFirstChild("ReadyPoint") or zone
+			prompt.Triggered:Connect(function(player)
+				onReadyPrompt(room, player)
+			end)
+
+			table.insert(rooms, room)
+			refreshRoom(room)
+		end
+	end
+	if #rooms &gt; 0 then
+		print("[MatchServer] " .. #rooms .. " salas listas")
+	else
+		warn("[MatchServer] No hay salas: ejecuta BuildPrototype desde la Command Bar")
+	end
+end
+
+---------------------------------------------------------------------------
+-- Partidas
+---------------------------------------------------------------------------
+local function allocateSlot()
+	local slot = 1
+	while usedSlots[slot] do
+		slot = slot + 1
+	end
+	usedSlots[slot] = true
+	return slot
+end
+
+-- La puerta de salida refleja el atributo ExitOpen del mapa (en la fase 3 lo abrirán los fusibles)
+local function applyExitState(map)
+	local door = map:FindFirstChild("ExitDoor")
+	if not door or not door:IsA("BasePart") then
+		return
+	end
+	local open = map:GetAttribute("ExitOpen") == true
+	door.CanCollide = not open
+	door.CanQuery = not open
+	door.CastShadow = not open -- abierta no tapa la luz de las linternas
+	if open then
+		door.Transparency = 0.85
+		door.Color = Color3.fromRGB(60, 200, 90)
+	else
+		door.Transparency = 0
+		door.Color = Color3.fromRGB(110, 30, 25)
+	end
+end
+
+-- Sitios del punto de aparición del lobby, para que los que vuelven a la vez no se pisen
+local RETURN_OFFSETS = {
+	Vector3.new(0, 4, 0), Vector3.new(-2.5, 4, -2.5), Vector3.new(2.5, 4, -2.5),
+	Vector3.new(-2.5, 4, 2.5), Vector3.new(2.5, 4, 2.5),
+}
+local returnCount = 0
+
+-- Devuelve al lobby a un jugador vivo (escapó o se le acabó el tiempo)
+local function returnToLobby(player)
+	busy[player] = nil
+	if player.Parent ~= Players then
+		return
+	end
+	player:SetAttribute("InMatch", false)
+	player:SetAttribute("MatchId", 0)
+	returnCount = returnCount + 1
+	local offset = RETURN_OFFSETS[(returnCount - 1) % #RETURN_OFFSETS + 1]
+	task.spawn(function()
+		local target = getLobbySpawnCFrame() * CFrame.new(offset)
+		pcall(function()
+			player:RequestStreamAroundAsync(target.Position, 3)
+		end)
+		if player:GetAttribute("InMatch") == true then
+			return -- mientras cargaba ya entró en otra partida
+		end
+		local character = player.Character
+		local humanoid = getHumanoid(player)
+		if character and humanoid and humanoid.Health &gt; 0 then
+			humanoid.Health = humanoid.MaxHealth
+			pcall(function()
+				character:PivotTo(target)
+			end)
+		end
+	end)
+end
+
+-- Saca a un jugador vivo de la partida (cayó o se fue)
+local function removeFromMatch(match, player, status)
+	if match.ended or match.status[player] ~= "alive" then
+		return
+	end
+	match.status[player] = status
+	busy[player] = nil
+	if player.Parent == Players and player:GetAttribute("MatchId") == match.id then
+		player:SetAttribute("InMatch", false)
+		player:SetAttribute("MatchId", 0)
+	end
+	if status == "dead" then
+		notify(player, "Has caído... Reaparecerás en el lobby.")
+	end
+end
+
+local function endMatch(match, reason)
+	if match.ended then
+		return
+	end
+	match.ended = true
+	matches[match.id] = nil
+	match.map:SetAttribute("State", "ended")
+
+	local escaped, total = 0, 0
+	for _, status in pairs(match.status) do
+		total = total + 1
+		if status == "escaped" then
+			escaped = escaped + 1
+		end
+	end
+	local text
+	if escaped &gt; 0 then
+		text = "¡Escapasteis! " .. escaped .. " de " .. total
+	elseif reason == "time" then
+		text = "Se acabó el tiempo. Nadie escapó."
+	else
+		text = "Nadie escapó..."
+	end
+
+	for player, status in pairs(match.status) do
+		if status == "alive" then
+			-- Seguía dentro: se acabó el tiempo. El resumen es su único aviso.
+			match.status[player] = "timeout"
+			returnToLobby(player)
+			notify(player, text)
+		elseif total &gt; 1 then
+			-- Ya recibió su aviso («Has escapado» / «Has caído»): el resumen llega un poco
+			-- después para no taparlo, y solo si no está ya en otra partida
+			task.delay(2.5, function()
+				local current = player:GetAttribute("MatchId")
+				if current == 0 or current == match.id then
+					notify(player, text)
+				end
+			end)
+		end
+	end
+
+	for _, connection in ipairs(match.connections) do
+		connection:Disconnect()
+	end
+	-- Se espera a que reaparezcan los que cayeron antes de borrar el mapa
+	task.delay(Players.RespawnTime + 1, function()
+		match.map:Destroy()
+		usedSlots[match.slot] = nil
+	end)
+end
+
+local function checkEnd(match)
+	if match.ended or not match.running then
+		return
+	end
+	for _, status in pairs(match.status) do
+		if status == "alive" then
+			return
+		end
+	end
+	endMatch(match, "done")
+end
+
+local function escape(match, player)
+	if match.ended or match.status[player] ~= "alive" then
+		return
+	end
+	match.status[player] = "escaped"
+	notify(player, "¡Has escapado!")
+	returnToLobby(player)
+end
+
+local function startMatch(members, context)
+	local maps = ServerStorage:FindFirstChild("Maps")
+	local template = maps and maps:FindFirstChild(MATCH.MapName)
+	if not template or not template:IsA("Model") then
+		warn("[MatchServer] Falta el Model ServerStorage &gt; Maps &gt; " .. MATCH.MapName .. ": ejecuta BuildPrototype.")
+		for _, member in ipairs(members) do
+			busy[member] = nil
+			notify(member, "No se encuentra el mapa de la partida (mira la ventana Output)")
+		end
+		return
+	end
+
+	nextMatchId = nextMatchId + 1
+	local id = nextMatchId
+	local slot = allocateSlot()
+	context.slot = slot
+	local map = template:Clone()
+	map.Name = "Match_" .. id
+	map:SetAttribute("MatchId", id)
+	map:SetAttribute("State", "starting")
+	map:SetAttribute("ExitOpen", MATCH.ExitOpenAtStart)
+	map:PivotTo(CFrame.new(MATCH.SlotOrigin + Vector3.new((slot - 1) * MATCH.SlotSpacing, 0, 0)))
+	map.Parent = matchesFolder
+
+	local match = {
+		id = id,
+		slot = slot,
+		map = map,
+		status = {},       -- [jugador] = "alive" | "escaped" | "dead" | "left" | "timeout"
+		characters = {},   -- [jugador] = personaje con el que entró
+		connections = {},
+		startTime = os.clock(),
+		running = false,
+		ended = false,
+		warnedTime = false,
+	}
+	context.match = match
+	matches[id] = match
+
+	applyExitState(map)
+	table.insert(match.connections, map:GetAttributeChangedSignal("ExitOpen"):Connect(function()
+		applyExitState(map)
+	end))
+
+	local spawnFolder = map:FindFirstChild("PlayerSpawns")
+	local spawns = spawnFolder and spawnFolder:GetChildren() or {}
+	table.sort(spawns, function(a, b)
+		return a.Name &lt; b.Name
+	end)
+	local function spawnFor(index)
+		local spot = spawns[(index - 1) % math.max(#spawns, 1) + 1]
+		local base = (spot and spot:IsA("BasePart")) and spot.CFrame or map:GetPivot()
+		return base + Vector3.new(0, 3, 0)
+	end
+
+	-- Con StreamingEnabled, cada cliente carga la zona antes de entrar (todos a la vez, máx. ~5 s)
+	local pending = #members
+	for index, member in ipairs(members) do
+		task.spawn(function()
+			pcall(function()
+				member:RequestStreamAroundAsync(spawnFor(index).Position, 4)
+			end)
+			pending = pending - 1
+		end)
+	end
+	local deadline = os.clock() + 5
+	while pending &gt; 0 and os.clock() &lt; deadline do
+		task.wait(0.1)
+	end
+
+	-- Comprueba otra vez a cada uno: pudo irse o caer mientras se cargaba
+	local placed = 0
+	for index, member in ipairs(members) do
+		local character = member.Character
+		local humanoid = getHumanoid(member)
+		local ok = false
+		if member.Parent == Players and character and humanoid and humanoid.Health &gt; 0 and getRoot(member) then
+			ok = pcall(function()
+				character:PivotTo(spawnFor(index))
+			end)
+		end
+		if ok then
+			match.status[member] = "alive"
+			match.characters[member] = character
+			member:SetAttribute("MatchId", id)
+			member:SetAttribute("InMatch", true)
+			table.insert(match.connections, humanoid.Died:Connect(function()
+				removeFromMatch(match, member, "dead")
+				checkEnd(match)
+			end))
+			notify(member, "Encontrad la salida")
+			placed = placed + 1
+		else
+			busy[member] = nil
+			notify(member, "No pudiste entrar en la partida")
+		end
+	end
+
+	match.startTime = os.clock()
+	map:SetAttribute("StartedAt", workspace:GetServerTimeNow())
+	if MATCH.TimeLimitSeconds &gt; 0 then
+		map:SetAttribute("EndsAt", workspace:GetServerTimeNow() + MATCH.TimeLimitSeconds)
+	end
+	map:SetAttribute("State", "running")
+	match.running = true
+	if placed == 0 then
+		endMatch(match, "empty")
+	else
+		checkEnd(match)
+	end
+end
+
+-- Arranca una partida sin que un error deje a nadie bloqueado
+local function launch(members)
+	local context = {}
+	local ok, err = pcall(startMatch, members, context)
+	if not ok then
+		warn("[MatchServer] No se pudo empezar la partida: " .. tostring(err))
+		if context.match then
+			endMatch(context.match, "error")
+		elseif context.slot then
+			usedSlots[context.slot] = nil
+		end
+		for _, member in ipairs(members) do
+			if member:GetAttribute("InMatch") ~= true then
+				busy[member] = nil
+				notify(member, "No se pudo empezar la partida (mira la ventana Output)")
+			end
+		end
+	end
+end
+
+-- Red de seguridad: detecta salidas o muertes que no avisaron con Humanoid.Died
+local function validateMembers(match)
+	for player, status in pairs(match.status) do
+		if status == "alive" then
+			local humanoid = getHumanoid(player)
+			if player.Parent ~= Players or player:GetAttribute("MatchId") ~= match.id then
+				removeFromMatch(match, player, "left")
+			elseif player.Character ~= match.characters[player] or not humanoid or humanoid.Health &lt;= 0 then
+				removeFromMatch(match, player, "dead")
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------------
+-- Jugadores
+---------------------------------------------------------------------------
+local function onPlayerAdded(player)
+	player:SetAttribute("InMatch", false)
+	player:SetAttribute("MatchId", 0)
+	player:SetAttribute("RoomId", "")
+	player:SetAttribute("Ready", false)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in ipairs(Players:GetPlayers()) do
+	onPlayerAdded(player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	leaveRoom(player)
+	busy[player] = nil
+	outsideTicks[player] = nil
+	lastFullWarning[player] = nil
+	lastNotify[player] = nil
+	for _, match in pairs(matches) do
+		if match.status[player] == "alive" then
+			removeFromMatch(match, player, "left")
+			checkEnd(match)
+		end
+	end
+end)
+
+---------------------------------------------------------------------------
+-- Bucle principal
+---------------------------------------------------------------------------
+local function findZoneRoom(player)
+	local root = getRoot(player)
+	if not root or not isAlive(player) then
+		return nil
+	end
+	for _, room in ipairs(rooms) do
+		if isInside(room.zone, root.Position, -3, 20) then
+			return room
+		end
+	end
+	return nil
+end
+
+local function updateRooms(dt)
+	-- 1) Quién está dentro de qué zona
+	for _, player in ipairs(Players:GetPlayers()) do
+		if not busy[player] then
+			local zoneRoom = findZoneRoom(player)
+			local current = playerRoom[player]
+			if current then
+				if zoneRoom == current then
+					outsideTicks[player] = 0
+				else
+					outsideTicks[player] = (outsideTicks[player] or 0) + 1
+					if zoneRoom or outsideTicks[player] &gt;= LEAVE_TICKS then
+						leaveRoom(player)
+						current = nil
+					end
+				end
+			end
+			if not current and zoneRoom then
+				if #zoneRoom.members &lt; zoneRoom.capacity then
+					joinRoom(zoneRoom, player)
+				else
+					local now = os.clock()
+					if now - (lastFullWarning[player] or 0) &gt; 3 then
+						lastFullWarning[player] = now
+						notify(player, "Esta sala está llena")
+					end
+				end
+			end
+		end
+	end
+
+	-- 2) Cuentas atrás
+	for _, room in ipairs(rooms) do
+		if room.countdown then
+			if countReady(room) == 0 then
+				stopCountdown(room)
+				refreshRoom(room)
+			else
+				if countReady(room) == #room.members then
+					room.countdown = math.min(room.countdown, LOBBY.ReadyCountdownSeconds)
+				end
+				room.countdown = room.countdown - dt
+				if room.countdown &lt;= 0 then
+					local members = table.clone(room.members)
+					for _, member in ipairs(members) do
+						leaveRoom(member)
+						busy[member] = true
+						notify(member, "Entrando...")
+					end
+					stopCountdown(room)
+					refreshRoom(room)
+					task.spawn(launch, members)
+				else
+					refreshRoom(room)
+				end
+			end
+		end
+	end
+end
+
+local function updateMatches()
+	local now = os.clock()
+	for _, match in pairs(matches) do
+		if match.running and not match.ended then
+			validateMembers(match)
+
+			local map = match.map
+			local exitZone = map:FindFirstChild("ExitZone")
+			if exitZone and exitZone:IsA("BasePart") and map:GetAttribute("ExitOpen") == true then
+				local halfHeight = exitZone.Size.Y / 2
+				for player, status in pairs(match.status) do
+					local root = getRoot(player)
+					if status == "alive" and root and isInside(exitZone, root.Position, -halfHeight, halfHeight) then
+						escape(match, player)
+					end
+				end
+			end
+
+			if MATCH.TimeLimitSeconds &gt; 0 then
+				local remaining = MATCH.TimeLimitSeconds - (now - match.startTime)
+				if remaining &lt;= 60 and MATCH.TimeLimitSeconds &gt; 90 and not match.warnedTime then
+					match.warnedTime = true
+					for player, status in pairs(match.status) do
+						if status == "alive" then
+							notify(player, "Queda 1 minuto")
+						end
+					end
+				end
+				if remaining &lt;= 0 then
+					endMatch(match, "time")
+				end
+			end
+
+			checkEnd(match)
+		end
+	end
+end
+
+checkSetup()
+setupRooms()
+
+while true do
+	local dt = task.wait(TICK)
+	local ok, err = pcall(function()
+		updateRooms(dt)
+		updateMatches()
+	end)
+	if not ok then
+		warn("[MatchServer] " .. tostring(err))
+	end
+end
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="Script">
+      <Properties>
+        <string name="Name">MusgueroServer</string>
+        <ProtectedString name="Source">local Players=game:GetService("Players")
+local RS=game:GetService("ReplicatedStorage")
+local matches=workspace:WaitForChild("Matches")
+local event=Instance.new("RemoteEvent")
+event.Name="SustoDeEscarcha"
+event.Parent=RS
+local V,rgb=Vector3.new,Color3.fromRGB
+local function guardian(marker)
+	local model=Instance.new("Model")
+	model.Name="El Musguero"
+	local function shape(name,size,offset,color,angle,neon)
+		local part=Instance.new("Part")
+		part.Name=name
+		part.Shape=Enum.PartType.Ball
+		part.Size=size
+		part.Anchored=true
+		part.CanCollide=false
+		part.CanQuery=false
+		part.CanTouch=false
+		part.CFrame=marker.CFrame*CFrame.new(offset)*CFrame.Angles(0,0,math.rad(angle or 0))
+		part.Color=color
+		part.Material=neon and Enum.Material.Neon or Enum.Material.Grass
+		part.Parent=model
+		return part
+	end
+	local M=Enum.Material
+	local soot=rgb(22,20,22)
+	local pine=rgb(41,67,43)
+	local bone=rgb(177,173,134)
+	local velvet=rgb(82,16,27)
+	local brass=rgb(129,94,47)
+	local function limb(name,a,b,width,depth,color,material)
+		local d=b-a
+		local part=shape(name,V(width,d.Magnitude+width*0.25,depth),(a+b)/2,color)
+		part.CFrame=marker.CFrame*CFrame.lookAt((a+b)/2,b)*CFrame.Angles(math.pi/2,0,0)
+		part.Material=material
+		return part
+	end
+	local function spike(name,pos,size,color,tilt)
+		local part=Instance.new("WedgePart")
+		part.Name=name
+		part.Anchored=true
+		part.CanCollide=false
+		part.CanQuery=false
+		part.CanTouch=false
+		part.Size=size
+		part.Color=color
+		part.Material=M.Slate
+		part.CFrame=marker.CFrame*CFrame.new(pos)*CFrame.Angles(0,0,math.rad(tilt))
+		part.Parent=model
+	end
+	for _,side in ipairs({-1,1}) do
+		local knee=V(side*0.75,2.1,0.3)
+		limb("Bota de hollín",V(side*0.8,0.1,0),knee,0.46,0.63,soot,M.Leather)
+		limb("Pierna",knee,V(side*0.53,4.3,-0.15),0.52,0.65,pine,M.Grass)
+		local elbow=V(side*2.15,4.9,-0.25)
+		local wrist=V(side*2.39,2.8,0.62)
+		limb("Manga",V(side*1.26,6.75,0),elbow,0.83,0.88,velvet,M.Fabric)
+		limb("Antebrazo",elbow,wrist,0.42,0.52,pine,M.Grass)
+		for j=1,3 do
+			local tip=wrist+V(side*(j-2)*0.21,-0.76-j%2*0.24,0.28)
+			limb("Dedo",wrist,tip,0.13,0.16,bone,M.Wood)
+			spike("Garra",tip-V(0,0.15,0),V(0.13,0.48,0.2),soot,168+side*8)
+		end
+	end
+	local coat=shape("Casaca de terciopelo",V(2.65,3.85,1.45),V(0,5.45,-0.15),velvet,-7)
+	coat.Material=M.Fabric
+	for i=-2,2 do spike("Faldón rasgado",V(i*0.45,3.9,-0.05),V(0.64,1.8,0.85),velvet,180+i*5) end
+	limb("Cuello",V(0,6.6,-0.3),V(0.22,8,0.3),0.61,0.7,pine,M.Wood)
+	local head=shape("Máscara de abedul",V(2.38,3.08,1.48),V(0.16,8.26,0.38),bone,-9)
+	head.Material=M.Wood
+	model.PrimaryPart=head
+	for _,s in ipairs({-1,1}) do
+		local x=0.16+s*0.53
+		shape("Cuenca hundida",V(0.83,0.64,0.36),V(x,8.57+s*0.11,1.0),soot,s*23)
+		shape("Ascua",V(0.13,0.22,0.1),V(x,8.55+s*0.11,1.2),rgb(255,113,32),s*12,true)
+		for j=0,3 do spike("Aguja de pino",V(s*(1.05+j*0.09),8.5-j*0.39,0.3),V(0.4,1.1,0.55),pine,160+s*26) end
+	end
+	shape("Boca cosida",V(1.48,0.82,0.32),V(0.18,7.77,1.03),soot,12)
+	for i=-3,3 do
+		local y=8.07+i*0.045
+		spike("Diente de astilla",V(0.2+i*0.18,y,1.2),V(0.13,0.23+0.07*(i%3),0.12),bone,178+i*2)
+	end
+	limb("Fisura",V(-0.52,9.43,0.78),V(-0.25,9.1,1.01),0.075,0.08,soot,M.Slate)
+	limb("Fisura",V(-0.25,9.1,1.01),V(-0.38,8.83,1.06),0.075,0.08,soot,M.Slate)
+	shape("Capucha",V(2.61,1.32,1.66),V(-0.04,9.48,0.12),velvet,-17).Material=M.Fabric
+	limb("Punta caída",V(-0.66,9.77,0),V(-1.62,9.07,0.12),0.55,0.63,velvet,M.Fabric)
+	shape("Cascabel",V(0.44,0.47,0.44),V(-1.65,8.9,0.12),brass).Material=M.Metal
+	model.Parent=marker
+end
+local function populate(map)
+	local markers=map:FindFirstChild("Encuentros")
+	if markers then for _,marker in ipairs(markers:GetChildren()) do guardian(marker) end end
+end
+matches.ChildAdded:Connect(populate)
+for _,map in ipairs(matches:GetChildren()) do populate(map) end
+local state={}
+Players.PlayerRemoving:Connect(function(player) state[player]=nil end)
+-- Un solo RaycastParams para todos los rayos (antes se creaba uno en cada comprobación)
+local params=RaycastParams.new()
+params.FilterType=Enum.RaycastFilterType.Exclude
+local function inspect(player,map)
+	local char=player.Character
+	local human=char and char:FindFirstChildOfClass("Humanoid")
+	local head=char and char:FindFirstChild("Head")
+	local lamp=head and head:FindFirstChild("FlashlightAttachment")
+	if not human or human.Health&lt;=0 or not lamp or not player:GetAttribute("FlashlightOn") then return end
+	local s=state[player]
+	if not s or s.map~=map then s={map=map,seen={},hits=0,nextTime=0}; state[player]=s end
+	if s.hits&gt;=2 or time()&lt;s.nextTime then return end
+	local markers=map:FindFirstChild("Encuentros")
+	if not markers then return end
+	params.FilterDescendantsInstances={char}
+	for _,marker in ipairs(markers:GetChildren()) do
+		local model=marker:FindFirstChildOfClass("Model")
+		if model and model.PrimaryPart and not s.seen[marker] then
+			local delta=model.PrimaryPart.Position-lamp.WorldPosition
+			local light=lamp:FindFirstChildOfClass("SpotLight")
+			if light and light.Enabled and delta.Magnitude&gt;0 and delta.Magnitude&lt;math.min(light.Range,30)
+				and lamp.WorldCFrame.LookVector:Dot(delta.Unit)&gt;math.cos(math.rad(light.Angle/2))
+				and not workspace:Raycast(lamp.WorldPosition,delta,params) then
+				s.seen[marker]=true
+				s.hits+=1
+				s.nextTime=time()+4
+				event:FireClient(player,model,s.hits)
+				if s.hits==2 then
+					task.delay(0.8,function()
+						if player.Character==char and player:GetAttribute("InMatch") and player:GetAttribute("MatchId")==map:GetAttribute("MatchId") then human.Health=0 end
+					end)
+				end
+				return
+			end
+		end
+	end
+end
+-- Protegido con pcall: un error en una vuelta ya no apaga al Musguero para el resto del servidor
+local function tick()
+	local active={}
+	for _,map in ipairs(matches:GetChildren()) do
+		local id=map:GetAttribute("MatchId")
+		if id then active[id]=map end
+	end
+	for _,player in ipairs(Players:GetPlayers()) do
+		local map=active[player:GetAttribute("MatchId")]
+		if map and player:GetAttribute("InMatch") then inspect(player,map) else state[player]=nil end
+	end
+end
+while task.wait(0.12) do
+	local ok,err=pcall(tick)
+	if not ok then warn("[MusgueroServer] "..tostring(err)) end
+end
+</ProtectedString>
+      </Properties>
+    </Item>
+  <Item class="Script">
+      <Properties>
+        <string name="Name">FuseServer</string>
+        <ProtectedString name="Source">--[[
+	FuseServer  ·  Script  ·  ServerScriptService  ·  Fase 3 (ajustado en la fase 4)
+	En cada partida aparecen fusibles por el edificio. Hay que llevarlos a la caja de
+	fusibles que hay junto a la SALIDA: al colocar el último, la salida se abre.
+	  · Recoger o colocar: mantén E (o el dedo, o X en el mando).
+	  · Si alguien cae con fusibles encima, se quedan en el suelo donde cayó.
+	  · Sitios propios (opcional), dentro del mapa:
+	      - una carpeta FuseSpawns con Parts: cada una es un sitio posible para un
+	        fusible, que se apoya en la cara de abajo de la Part;
+	      - una Part FuseBoxSpot: la caja se apoya en su cara de abajo y mira hacia su
+	        cara Front.
+	    Al empezar la partida se vuelven invisibles. Si no existen, se usan sitios del
+	    edificio de prueba.
+	Contrato con los demás scripts (atributos):
+	  · Mapa: FusesPlaced, FusesRequired y ExitOpen (MatchServer abre la puerta).
+	  · Jugador: FusesCarried y Objective (el texto que enseña ObjectiveClient).
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
+local Debris = game:GetService("Debris")
+
+local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
+if (Config.Version or 1) &lt; 3 or not Config.Fuses then
+	error("[FuseServer] GameConfig es de una fase anterior: reemplaza todo su contenido por el de la fase 3.")
+end
+local FUSES = Config.Fuses
+local REQUIRED = math.floor(FUSES.Required)
+
+-- Sitios del edificio de prueba (respecto al origen del mapa), por si el mapa no trae los suyos.
+-- Están lejos de las paredes finas para que no se puedan coger desde la sala de al lado.
+local DEFAULT_SPOTS = {
+	Vector3.new(-26, 0, -14), Vector3.new(-8, 0, 4), Vector3.new(-20, 0, -26), -- sala oeste
+	Vector3.new(8, 0, 4), Vector3.new(24, 0, -12), Vector3.new(7, 0, -8),     -- sala este
+	Vector3.new(22, 0, 24), Vector3.new(-26, 0, 18),                           -- zona de inicio
+}
+local DEFAULT_BOX = Vector3.new(15, 0, -27.5) -- sala este, junto a la salida
+local FLOOR_Y = 1             -- el suelo del edificio de prueba acaba en y = 1
+local PROMPT_DISTANCE = 7     -- distancia para recoger o colocar
+local SERVER_DISTANCE = 12    -- margen que acepta el servidor (no se fía del cliente)
+local STACK = 0.55            -- altura de un fusible cuando se apilan
+
+local OFF = Color3.fromRGB(150, 30, 25)
+local ON = Color3.fromRGB(70, 230, 100)
+local FUSE_COLOR = Color3.fromRGB(255, 190, 70)
+
+---------------------------------------------------------------------------
+-- Canal de avisos y carpeta de partidas (los comparten MatchServer y la linterna)
+---------------------------------------------------------------------------
+local function getOrCreate(parent, className, name)
+	local object = parent:FindFirstChild(name)
+	if not object then
+		object = Instance.new(className)
+		object.Name = name
+		object.Parent = parent
+	end
+	return object
+end
+
+local flashlightRemotes = getOrCreate(ReplicatedStorage, "Folder", "FlashlightRemotes")
+local notifyRemote = getOrCreate(flashlightRemotes, "RemoteEvent", "FlashlightNotify")
+local matchesFolder = getOrCreate(workspace, "Folder", "Matches")
+
+local function notify(player, text)
+	if player.Parent == Players then
+		notifyRemote:FireClient(player, text)
+	end
+end
+
+local function getRoot(player)
+	local character = player.Character
+	return character and character:FindFirstChild("HumanoidRootPart")
+end
+
+---------------------------------------------------------------------------
+-- Estado
+---------------------------------------------------------------------------
+local states = {}      -- [mapa] = fusibles de esa partida
+local carriedMap = {}  -- [jugador] = mapa de la partida en la que lleva fusibles
+
+local function isPlaying(player, map)
+	return player:GetAttribute("InMatch") == true
+		and player:GetAttribute("MatchId") == map:GetAttribute("MatchId")
+end
+
+local function playersIn(map)
+	local list = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		if isPlaying(player, map) then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
+local function findMap(matchId)
+	for _, map in ipairs(matchesFolder:GetChildren()) do
+		if map:GetAttribute("MatchId") == matchId then
+			return map
+		end
+	end
+	return nil
+end
+
+local function playSound(parent, speed, volume)
+	local sound = Instance.new("Sound")
+	sound.SoundId = FUSES.SoundId
+	sound.PlaybackSpeed = speed
+	sound.Volume = volume
+	sound.RollOffMaxDistance = 60
+	sound.Parent = parent
+	sound:Play()
+	Debris:AddItem(sound, 3)
+end
+
+-- Marcadores colocados a mano (FuseSpawns, FuseBoxSpot): invisibles y sin colisiones
+local function hideMarker(part)
+	part.Anchored = true
+	part.Transparency = 1
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+end
+
+---------------------------------------------------------------------------
+-- Objetivo en pantalla y caja de fusibles
+---------------------------------------------------------------------------
+local function updateObjectives(state)
+	local onGround = #state.folder:GetChildren()
+	for _, player in ipairs(playersIn(state.map)) do
+		local text
+		if state.placed &gt;= state.required then
+			text = "¡Salida abierta! Corred a la SALIDA"
+		else
+			local carried = player:GetAttribute("FusesCarried") or 0
+			text = "Fusibles colocados " .. state.placed .. "/" .. state.required
+			if carried &gt; 0 then
+				text = text .. "  ·  llevas " .. carried .. ": ve a la caja junto a la SALIDA"
+			elseif onGround &gt; 0 then
+				text = text .. "  ·  busca más por el edificio"
+			else
+				text = text .. "  ·  tus compañeros llevan los que faltan: id a la SALIDA"
+			end
+		end
+		player:SetAttribute("Objective", text)
+	end
+end
+
+local function refreshBox(state)
+	local open = state.placed &gt;= state.required
+	if state.label then
+		if open then
+			state.label.Text = "SALIDA ABIERTA"
+			state.label.TextColor3 = ON
+		else
+			state.label.Text = "FUSIBLES " .. state.placed .. "/" .. state.required
+		end
+	end
+	for i, indicator in ipairs(state.indicators) do
+		if i &lt;= state.placed then
+			indicator.Color = ON
+		else
+			indicator.Color = OFF
+		end
+	end
+	if state.light then
+		state.light.Color = open and ON or OFF
+	end
+	if state.prompt then
+		state.prompt.Enabled = not open
+	end
+end
+
+---------------------------------------------------------------------------
+-- Recoger y colocar
+---------------------------------------------------------------------------
+local function onFuseTriggered(state, fuse, player)
+	if state.ended or fuse.Parent == nil or not isPlaying(player, state.map) then
+		return
+	end
+	if player:GetAttribute("Hidden") == true then
+		return -- desde dentro de un armario (fase 4) no se recoge nada
+	end
+	local root = getRoot(player)
+	if not root or (root.Position - fuse.Position).Magnitude &gt; SERVER_DISTANCE then
+		return
+	end
+	local carried = player:GetAttribute("FusesCarried") or 0
+	if carried &gt;= FUSES.MaxCarried then
+		notify(player, "No puedes llevar más fusibles")
+		return
+	end
+	fuse:Destroy()
+	carriedMap[player] = state.map
+	player:SetAttribute("FusesCarried", carried + 1)
+	playSound(root, 1.3, 0.8)
+	for _, other in ipairs(playersIn(state.map)) do
+		if other == player then
+			notify(other, "Tienes un fusible: llévalo a la caja junto a la SALIDA")
+		else
+			notify(other, player.DisplayName .. " ha encontrado un fusible")
+		end
+	end
+	updateObjectives(state)
+end
+
+local function onBoxTriggered(state, player)
+	if state.ended or state.placed &gt;= state.required or not isPlaying(player, state.map) then
+		return
+	end
+	if player:GetAttribute("Hidden") == true then
+		return -- desde dentro de un armario (fase 4) no se coloca nada
+	end
+	local root = getRoot(player)
+	if not root or (root.Position - state.boxPart.Position).Magnitude &gt; SERVER_DISTANCE then
+		return
+	end
+	local carried = player:GetAttribute("FusesCarried") or 0
+	if carried &lt;= 0 then
+		notify(player, "No llevas fusibles: búscalos por el edificio")
+		return
+	end
+	local used = math.min(carried, state.required - state.placed)
+	state.placed = state.placed + used
+	player:SetAttribute("FusesCarried", carried - used)
+	if carried - used &lt;= 0 then
+		carriedMap[player] = nil
+	end
+	state.map:SetAttribute("FusesPlaced", state.placed)
+	refreshBox(state)
+
+	if state.placed &gt;= state.required then
+		state.map:SetAttribute("ExitOpen", true) -- MatchServer abre la puerta
+		playSound(state.boxPart, 0.5, 1)
+		for _, other in ipairs(playersIn(state.map)) do
+			notify(other, "¡La salida está abierta!")
+		end
+	else
+		playSound(state.boxPart, 0.8, 0.8)
+		for _, other in ipairs(playersIn(state.map)) do
+			notify(other, "Fusible colocado: " .. state.placed .. "/" .. state.required)
+		end
+	end
+	updateObjectives(state)
+end
+
+local function makeFuse(state, position)
+	local fuse = Instance.new("Part")
+	fuse.Name = "Fusible"
+	fuse.Shape = Enum.PartType.Cylinder
+	fuse.Size = Vector3.new(1.2, 0.5, 0.5)
+	fuse.CFrame = CFrame.new(position)
+	fuse.Anchored = true
+	fuse.CanCollide = false
+	fuse.Color = FUSE_COLOR
+	fuse.Material = Enum.Material.SmoothPlastic
+	fuse.Parent = state.folder
+
+	local glow = Instance.new("PointLight") -- brillo tenue para encontrarlo a oscuras
+	glow.Color = FUSE_COLOR
+	glow.Brightness = 0.8
+	glow.Range = 6
+	glow.Parent = fuse
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Recoger"
+	prompt.ObjectText = "Fusible"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = FUSES.HoldDuration
+	prompt.MaxActivationDistance = PROMPT_DISTANCE
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = fuse
+	prompt.Triggered:Connect(function(player)
+		onFuseTriggered(state, fuse, player)
+	end)
+	return fuse
+end
+
+---------------------------------------------------------------------------
+-- Dónde van los fusibles y la caja
+---------------------------------------------------------------------------
+local function candidateSpots(map)
+	local spots = {}
+	local custom = map:FindFirstChild("FuseSpawns")
+	if custom then
+		for _, part in ipairs(custom:GetChildren()) do
+			if part:IsA("BasePart") then
+				hideMarker(part)
+				-- El fusible se apoya en la cara de abajo del marcador
+				table.insert(spots, (part.CFrame * CFrame.new(0, -part.Size.Y / 2 + 0.3, 0)).Position)
+			end
+		end
+	end
+	if #spots == 0 then
+		local pivot = map:GetPivot()
+		for _, offset in ipairs(DEFAULT_SPOTS) do
+			table.insert(spots, (pivot * CFrame.new(offset + Vector3.new(0, FLOOR_Y + 0.3, 0))).Position)
+		end
+	end
+	return spots
+end
+
+local function farFromAll(position, others, distance)
+	for _, other in ipairs(others) do
+		if (other - position).Magnitude &lt; distance then
+			return false
+		end
+	end
+	return true
+end
+
+-- Elige sitios al azar: lejos de la aparición, separados entre sí y de los fusibles que ya
+-- haya en el suelo (avoid). Si no hay sitios suficientes, se relaja y, como último recurso,
+-- se apilan sobre sitios ya elegidos (nunca se mueven a ciegas hacia una pared).
+local function pickSpots(map, count, avoid)
+	avoid = avoid or {}
+	local spots = candidateSpots(map)
+	local rng = Random.new()
+	for i = #spots, 2, -1 do
+		local j = rng:NextInteger(1, i)
+		spots[i], spots[j] = spots[j], spots[i]
+	end
+
+	local spawnPoints = {}
+	local spawnFolder = map:FindFirstChild("PlayerSpawns")
+	if spawnFolder then
+		for _, part in ipairs(spawnFolder:GetChildren()) do
+			if part:IsA("BasePart") then
+				table.insert(spawnPoints, part.Position)
+			end
+		end
+	end
+
+	local chosen = {}
+	for pass = 1, 3 do
+		for _, spot in ipairs(spots) do
+			if #chosen &lt; count and not table.find(chosen, spot) and farFromAll(spot, avoid, 2) then
+				local okSpawn = pass == 3 or farFromAll(spot, spawnPoints, FUSES.MinSpawnDistance)
+				local okSeparation = pass &gt;= 2
+					or (farFromAll(spot, chosen, FUSES.MinSeparation) and farFromAll(spot, avoid, FUSES.MinSeparation))
+				if okSpawn and okSeparation then
+					table.insert(chosen, spot)
+				end
+			end
+		end
+	end
+
+	local base = spots
+	if #chosen &gt; 0 then
+		base = table.clone(chosen)
+	end
+	local index, layer = 1, 1
+	while #chosen &lt; count and #base &gt; 0 do
+		table.insert(chosen, base[index] + Vector3.new(0, STACK * layer, 0))
+		index = index + 1
+		if index &gt; #base then
+			index = 1
+			layer = layer + 1
+		end
+	end
+	return chosen
+end
+
+local function buildBox(state)
+	local map = state.map
+	local existing = map:FindFirstChild("FuseBox")
+	local boxPart = nil
+	if existing then
+		if existing:IsA("BasePart") then
+			boxPart = existing
+		else
+			boxPart = existing:FindFirstChildWhichIsA("BasePart", true)
+		end
+	end
+
+	if not boxPart then
+		local base
+		local spot = map:FindFirstChild("FuseBoxSpot")
+		if spot and spot:IsA("BasePart") then
+			hideMarker(spot)
+			-- Se apoya en la cara de abajo del marcador y su frente mira hacia la cara Front
+			base = spot.CFrame * CFrame.new(0, -spot.Size.Y / 2, 0) * CFrame.Angles(0, math.pi, 0)
+		else
+			base = map:GetPivot() * CFrame.new(DEFAULT_BOX + Vector3.new(0, FLOOR_Y, 0))
+		end
+
+		existing = Instance.new("Model")
+		existing.Name = "FuseBox"
+		boxPart = Instance.new("Part")
+		boxPart.Name = "Cabinet"
+		boxPart.Size = Vector3.new(3, 4.5, 1)
+		boxPart.CFrame = base * CFrame.new(0, 2.25, 0)
+		boxPart.Anchored = true
+		boxPart.Color = Color3.fromRGB(55, 58, 62)
+		boxPart.Material = Enum.Material.DiamondPlate
+		boxPart.Parent = existing
+
+		-- Pilotos: uno por fusible, rojos hasta que se coloca cada uno (caben en el frente)
+		local spacing = math.min(0.8, 2.6 / state.required)
+		local width = math.min(0.5, spacing * 0.7)
+		for i = 1, state.required do
+			local indicator = Instance.new("Part")
+			indicator.Name = "Indicator" .. i
+			indicator.Size = Vector3.new(width, width, 0.1)
+			indicator.CFrame = boxPart.CFrame * CFrame.new((i - (state.required + 1) / 2) * spacing, 1.5, 0.55)
+			indicator.Anchored = true
+			indicator.CanCollide = false
+			indicator.Material = Enum.Material.Neon
+			indicator.Color = OFF
+			indicator.Parent = existing
+		end
+
+		-- Texto en el frente de la caja (su cara Back, la +Z)
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Back
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 0
+		gui.Parent = boxPart
+		local label = Instance.new("TextLabel")
+		label.Name = "Label"
+		label.BackgroundTransparency = 1
+		label.Position = UDim2.fromScale(0.05, 0.45)
+		label.Size = UDim2.fromScale(0.9, 0.2)
+		label.Font = Enum.Font.GothamBold
+		label.TextScaled = true
+		label.TextColor3 = Color3.fromRGB(255, 220, 150)
+		label.Parent = gui
+
+		local light = Instance.new("PointLight")
+		light.Range = 9
+		light.Brightness = 0.8
+		light.Color = OFF
+		light.Parent = boxPart
+
+		existing.Parent = map
+	end
+
+	for i = 1, state.required do
+		local indicator = existing:FindFirstChild("Indicator" .. i, true)
+		if indicator and indicator:IsA("BasePart") then
+			table.insert(state.indicators, indicator)
+		end
+	end
+	local label = existing:FindFirstChild("Label", true)
+	if label and label:IsA("TextLabel") then
+		state.label = label
+	end
+	state.light = boxPart:FindFirstChildOfClass("PointLight")
+	state.boxPart = boxPart
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Colocar fusibles"
+	prompt.ObjectText = "Caja de fusibles"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = FUSES.HoldDuration
+	prompt.MaxActivationDistance = PROMPT_DISTANCE
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = boxPart
+	prompt.Triggered:Connect(function(player)
+		onBoxTriggered(state, player)
+	end)
+	state.prompt = prompt
+end
+
+-- Si alguien cae llevando fusibles, se quedan apilados en el suelo donde cayó
+local function dropFuses(state, player, count)
+	local map = state.map
+	local position = nil
+	local root = getRoot(player)
+	if root then
+		local boxCFrame, boxSize = map:GetBoundingBox()
+		local relative = boxCFrame:PointToObjectSpace(root.Position)
+		if math.abs(relative.X) &lt;= boxSize.X / 2
+			and math.abs(relative.Y) &lt;= boxSize.Y / 2
+			and math.abs(relative.Z) &lt;= boxSize.Z / 2 then
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Include
+			params.FilterDescendantsInstances = { map }
+			params.RespectCanCollide = true -- solo el suelo y lo que es sólido
+			local hit = workspace:Raycast(root.Position + Vector3.new(0, 2, 0), Vector3.new(0, -30, 0), params)
+			if hit then
+				position = hit.Position + Vector3.new(0, 0.3, 0)
+			end
+		end
+	end
+
+	local spots = {}
+	if position then
+		for i = 1, count do
+			table.insert(spots, position + Vector3.new(0, (i - 1) * STACK, 0))
+		end
+	else
+		-- No se sabe dónde cayó: vuelven a sitios libres del edificio
+		local occupied = {}
+		for _, fuse in ipairs(state.folder:GetChildren()) do
+			if fuse:IsA("BasePart") then
+				table.insert(occupied, fuse.Position)
+			end
+		end
+		spots = pickSpots(map, count, occupied)
+	end
+	for _, spot in ipairs(spots) do
+		makeFuse(state, spot)
+	end
+
+	local what = "un fusible"
+	if count &gt; 1 then
+		what = count .. " fusibles"
+	end
+	for _, other in ipairs(playersIn(map)) do
+		notify(other, player.DisplayName .. " ha perdido " .. what)
+	end
+	updateObjectives(state)
+end
+
+---------------------------------------------------------------------------
+-- Partidas
+---------------------------------------------------------------------------
+local function setupMap(map)
+	if states[map] or not map:IsA("Model") then
+		return
+	end
+	if map:GetAttribute("ExitOpen") == true then
+		return -- la salida ya empieza abierta: no hacen falta fusibles
+	end
+	if REQUIRED &lt;= 0 then
+		map:SetAttribute("ExitOpen", true) -- 0 fusibles: salida abierta desde el principio
+		return
+	end
+
+	local folder = Instance.new("Folder")
+	folder.Name = "Fuses"
+	folder.Parent = map
+
+	local state = {
+		map = map,
+		folder = folder,
+		placed = 0,
+		required = REQUIRED,
+		indicators = {},
+		ended = false,
+		announced = false,
+	}
+	states[map] = state
+	map:SetAttribute("FusesPlaced", 0)
+	map:SetAttribute("FusesRequired", state.required)
+
+	if state.required &gt; #candidateSpots(map) then
+		warn("[FuseServer] Hay más fusibles (" .. state.required .. ") que sitios posibles: algunos saldrán apilados.")
+	end
+	buildBox(state)
+	for _, position in ipairs(pickSpots(map, state.required)) do
+		makeFuse(state, position)
+	end
+	refreshBox(state)
+
+	local function onState()
+		local mapState = map:GetAttribute("State")
+		if mapState == "running" and not state.announced then
+			state.announced = true
+			updateObjectives(state)
+			task.delay(1.5, function() -- después del «Encontrad la salida» de MatchServer
+				if not state.ended then
+					for _, player in ipairs(playersIn(map)) do
+						notify(player, "Salida cerrada: llevad " .. state.required .. " fusibles a la caja junto a ella")
+					end
+				end
+			end)
+		elseif mapState == "ended" then
+			state.ended = true
+		end
+	end
+	map:GetAttributeChangedSignal("State"):Connect(onState)
+	onState()
+end
+
+matchesFolder.ChildAdded:Connect(setupMap)
+for _, map in ipairs(matchesFolder:GetChildren()) do
+	setupMap(map)
+end
+
+matchesFolder.ChildRemoved:Connect(function(map)
+	local state = states[map]
+	if state then
+		state.ended = true
+		states[map] = nil
+	end
+	for player, carried in pairs(carriedMap) do
+		if carried == map then
+			carriedMap[player] = nil
+		end
+	end
+end)
+
+---------------------------------------------------------------------------
+-- Jugadores
+---------------------------------------------------------------------------
+-- Al entrar o salir de una partida: suelta lo que llevaba y actualiza el objetivo
+local function onInMatchChanged(player)
+	local carried = player:GetAttribute("FusesCarried") or 0
+	local oldMap = carriedMap[player]
+	carriedMap[player] = nil
+	if carried &gt; 0 and oldMap and states[oldMap] and not states[oldMap].ended then
+		dropFuses(states[oldMap], player, carried)
+	end
+	player:SetAttribute("FusesCarried", 0)
+
+	if player:GetAttribute("InMatch") == true then
+		local map = findMap(player:GetAttribute("MatchId"))
+		if map and states[map] then
+			updateObjectives(states[map])
+		end
+	else
+		player:SetAttribute("Objective", "")
+	end
+end
+
+local function onPlayerAdded(player)
+	player:SetAttribute("FusesCarried", 0)
+	player:SetAttribute("Objective", "")
+	player:GetAttributeChangedSignal("InMatch"):Connect(function()
+		onInMatchChanged(player)
+	end)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in ipairs(Players:GetPlayers()) do
+	onPlayerAdded(player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	local carried = player:GetAttribute("FusesCarried") or 0
+	local oldMap = carriedMap[player]
+	carriedMap[player] = nil
+	player:SetAttribute("FusesCarried", 0)
+	if carried &gt; 0 and oldMap and states[oldMap] and not states[oldMap].ended then
+		dropFuses(states[oldMap], player, carried)
+	end
+end)
+
+---------------------------------------------------------------------------
+-- Avisos de montaje (salen en Output, en la ventana del servidor)
+---------------------------------------------------------------------------
+if Config.Match and Config.Match.ExitOpenAtStart then
+	warn("[FuseServer] GameConfig.Match.ExitOpenAtStart está en true: la salida empieza abierta y no hay fusibles.")
+end
+local playerScripts = StarterPlayer:FindFirstChild("StarterPlayerScripts")
+if not (playerScripts and playerScripts:FindFirstChild("ObjectiveClient")) then
+	warn("[FuseServer] Falta StarterPlayerScripts &gt; ObjectiveClient (LocalScript): no se verá el objetivo en pantalla.")
+end
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="Script">
+      <Properties>
+        <string name="Name">CreatureServer</string>
+        <ProtectedString name="Source">--[[
+	CreatureServer  ·  Script  ·  ServerScriptService  ·  Fase 4
+	El Acechador (nombre provisional): en cada partida despierta al rato y patrulla el
+	edificio. Si te ve o te oye, te persigue; si te alcanza, te atrapa. Para librarte,
+	rompe su línea de visión o escóndete en un armario.
+	  · Con la linterna encendida te ve de lejos (y al momento si le apuntas con ella);
+	    a oscuras, solo de cerca. Si estás muy cerca te oye, salvo dentro de un armario.
+	  · Armarios: mantén E para esconderte y otra vez para salir.
+	  · Sitios propios (opcional), dentro del mapa:
+	      - carpeta PatrolPoints: Parts por las que pasea;
+	      - Part CreatureSpawn: donde despierta;
+	      - carpeta HidingSpots: cada Part es un armario, que se apoya en su cara de
+	        abajo y abre hacia su cara Front.
+	    Al empezar la partida se vuelven invisibles. Si no existen, se usan sitios del
+	    edificio de prueba.
+	Contrato con los demás scripts:
+	  · Atributos del jugador: CreatureDistance (studs hasta la criatura), Chased (te
+	    persigue) y Hidden (escondido). Los usan CreatureClient y FuseServer.
+	  · Para atrapar se pone Humanoid.Health = 0: MatchServer saca al jugador de la
+	    partida y FuseServer suelta sus fusibles.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PathfindingService = game:GetService("PathfindingService")
+local StarterPlayer = game:GetService("StarterPlayer")
+
+local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
+if (Config.Version or 1) &lt; 4 or not Config.Creature or not Config.Hiding then
+	error("[CreatureServer] GameConfig es de una fase anterior: reemplaza todo su contenido por el de la fase 4.")
+end
+local CREATURE = Config.Creature
+local HIDING = Config.Hiding
+
+local FLOOR_Y = 1   -- el suelo del edificio de prueba acaba en y = 1
+local TICK = 0.1    -- segundos entre decisiones de la criatura
+-- AgentCanJump = true: no salta, pero flota a 3 studs del suelo y pasa por encima de escalones bajos
+local AGENT = { AgentRadius = 2, AgentHeight = 7, AgentCanJump = true, AgentCanClimb = false, WaypointSpacing = 4 }
+-- Persiguiendo, si te tiene cerca y a la vista va recto sin calcular camino (0 = siempre lo calcula)
+local DIRECT_CHASE_RANGE = CREATURE.DirectChaseRange or 24
+
+-- Sitios del edificio de prueba (respecto al origen del mapa), por si el mapa no trae los suyos
+local DEFAULT_PATROL = {
+	Vector3.new(0, 0, 20), Vector3.new(20, 0, 22), Vector3.new(-20, 0, 16),                           -- zona de inicio
+	Vector3.new(-14, 0, 3), Vector3.new(-22, 0, -14), Vector3.new(-20, 0, -24), Vector3.new(-5, 0, -12), -- sala oeste
+	Vector3.new(8, 0, -15), Vector3.new(22, 0, -10), Vector3.new(20, 0, -22), Vector3.new(8, 0, 2),     -- sala este
+}
+local DEFAULT_CLOSETS = {
+	{ position = Vector3.new(-26.9, 0, 0), facing = Vector3.new(1, 0, 0) },   -- sala oeste, pared oeste
+	{ position = Vector3.new(-14, 0, -26.9), facing = Vector3.new(0, 0, 1) }, -- sala oeste, pared norte
+	{ position = Vector3.new(26.9, 0, -20), facing = Vector3.new(-1, 0, 0) }, -- sala este, pared este
+	{ position = Vector3.new(26.9, 0, 16), facing = Vector3.new(-1, 0, 0) },  -- sala sur (la del inicio), pared este
+}
+
+local WOOD = Color3.fromRGB(78, 54, 40)
+local SLAT = Color3.fromRGB(96, 68, 50)
+local SKIN = Color3.fromRGB(205, 214, 224)
+local CLOTH = Color3.fromRGB(18, 20, 28)
+local EYES = Color3.fromRGB(120, 220, 255)
+
+---------------------------------------------------------------------------
+-- Canales compartidos y carpeta de partidas
+---------------------------------------------------------------------------
+local function getOrCreate(parent, className, name)
+	local object = parent:FindFirstChild(name)
+	if not object then
+		object = Instance.new(className)
+		object.Name = name
+		object.Parent = parent
+	end
+	return object
+end
+
+local flashlightRemotes = getOrCreate(ReplicatedStorage, "Folder", "FlashlightRemotes")
+local notifyRemote = getOrCreate(flashlightRemotes, "RemoteEvent", "FlashlightNotify")
+local creatureRemotes = getOrCreate(ReplicatedStorage, "Folder", "CreatureRemotes")
+local caughtEvent = getOrCreate(creatureRemotes, "RemoteEvent", "CreatureCaught")
+local matchesFolder = getOrCreate(workspace, "Folder", "Matches")
+
+local function notify(player, text)
+	if player.Parent == Players then
+		notifyRemote:FireClient(player, text)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Utilidades
+---------------------------------------------------------------------------
+local function getRoot(player)
+	local character = player.Character
+	return character and character:FindFirstChild("HumanoidRootPart")
+end
+
+local function getHumanoid(player)
+	local character = player.Character
+	return character and character:FindFirstChildOfClass("Humanoid")
+end
+
+local function isPlaying(player, map)
+	return player:GetAttribute("InMatch") == true
+		and player:GetAttribute("MatchId") == map:GetAttribute("MatchId")
+end
+
+local function playersIn(map)
+	local list = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		if isPlaying(player, map) then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
+local function flatDistance(a, b)
+	local delta = a - b
+	return Vector3.new(delta.X, 0, delta.Z).Magnitude
+end
+
+-- Marcadores colocados a mano: invisibles y sin colisiones
+local function hideMarker(part)
+	part.Anchored = true
+	part.Transparency = 1
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+end
+
+-- Lo que los rayos de la criatura ignoran: ella misma y los personajes.
+-- Cada criatura reutiliza sus parámetros y la lista se renueva una vez por decisión
+-- (antes se creaban unos nuevos en cada rayo, varias veces cada 0,1 s).
+local function newQueryParams()
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	rayParams.RespectCanCollide = true
+	local overlapParams = OverlapParams.new()
+	overlapParams.FilterType = Enum.RaycastFilterType.Exclude
+	overlapParams.RespectCanCollide = true
+	return rayParams, overlapParams
+end
+
+local function refreshQueryParams(c)
+	local list = { c.model }
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player.Character then
+			table.insert(list, player.Character)
+		end
+	end
+	c.rayParams.FilterDescendantsInstances = list
+	c.overlapParams.FilterDescendantsInstances = list
+end
+
+local function worldParams(c)
+	return c.rayParams
+end
+
+---------------------------------------------------------------------------
+-- Estado
+---------------------------------------------------------------------------
+local maps = {}        -- [mapa] = { map, closets, creature, ended, scheduled }
+local hiddenIn = {}    -- [jugador] = armario donde está escondido
+local doomed = {}      -- [jugador] = true si ya lo ha atrapado (no puede esconderse antes de caer)
+local lastWarned = {}  -- [jugador] = último aviso de «te ha visto»
+local rng = Random.new()
+
+---------------------------------------------------------------------------
+-- Armarios
+---------------------------------------------------------------------------
+local function release(player, moveOut)
+	local closet = hiddenIn[player]
+	if not closet then
+		return
+	end
+	hiddenIn[player] = nil
+	closet.occupant = nil
+	local character = player.Character
+	local root = getRoot(player)
+	if root then
+		if moveOut and character then
+			character:PivotTo(closet.exitCFrame)
+		end
+		root.Anchored = false
+	end
+	if player.Parent == Players then
+		player:SetAttribute("Hidden", false)
+	end
+end
+
+local function onClosetTriggered(closet, player)
+	if hiddenIn[player] == closet then
+		release(player, true)
+		return
+	end
+	if hiddenIn[player] or doomed[player] or not isPlaying(player, closet.map) then
+		return
+	end
+	if closet.occupant then
+		notify(player, "Ya hay alguien escondido en este armario")
+		return
+	end
+	local character = player.Character
+	local root = getRoot(player)
+	local humanoid = getHumanoid(player)
+	if not character or not root or not humanoid or humanoid.Health &lt;= 0 then
+		return
+	end
+	if (root.Position - closet.promptPart.Position).Magnitude &gt; 10 then
+		return -- el servidor comprueba la distancia
+	end
+	closet.occupant = player
+	hiddenIn[player] = closet
+	character:PivotTo(closet.hideCFrame)
+	root.Anchored = true
+	player:SetAttribute("Hidden", true) -- después de moverlo, para que el cliente ya lo vea dentro
+end
+
+-- base: CFrame en el suelo; la puerta mira hacia su LookVector (cara Front)
+local function buildCloset(info, folder, base)
+	local model = Instance.new("Model")
+	model.Name = "Armario"
+	local function panel(name, size, offset, color)
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Size = size
+		part.CFrame = base * offset
+		part.Anchored = true
+		part.Color = color
+		part.Material = Enum.Material.WoodPlanks
+		part.Parent = model
+		return part
+	end
+	panel("Back", Vector3.new(4.6, 7, 0.3), CFrame.new(0, 3.5, 1.35), WOOD)
+	panel("Left", Vector3.new(0.3, 7, 3), CFrame.new(-2.15, 3.5, 0), WOOD)
+	panel("Right", Vector3.new(0.3, 7, 3), CFrame.new(2.15, 3.5, 0), WOOD)
+	panel("Top", Vector3.new(4.6, 0.3, 3), CFrame.new(0, 7.15, 0), WOOD)
+	-- Puerta de lamas: desde dentro se ve un poco entre ellas
+	for i = 1, 4 do
+		panel("Slat" .. i, Vector3.new(4, 1.45, 0.2), CFrame.new(0, 0.9 + (i - 1) * 1.65, -1.4), SLAT)
+	end
+	-- Tapa invisible: nadie puede subirse encima del armario
+	local cap = panel("Cap", Vector3.new(4.6, 7, 3), CFrame.new(0, 10.8, 0), WOOD)
+	cap.Transparency = 1
+	cap.CanQuery = false
+	cap.CanTouch = false
+	cap.CastShadow = false
+
+	local promptPart = Instance.new("Part")
+	promptPart.Name = "PromptPoint"
+	promptPart.Size = Vector3.new(1, 1, 1)
+	promptPart.CFrame = base * CFrame.new(0, 3.5, -1.7)
+	hideMarker(promptPart)
+	promptPart.Parent = model
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "ClosetPrompt" -- CreatureClient le cambia el texto a «Salir» a quien está dentro
+	prompt.ActionText = "Esconderse"
+	prompt.ObjectText = "Armario"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = HIDING.HoldDuration
+	prompt.MaxActivationDistance = 6
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = promptPart
+
+	local closet = {
+		map = info.map,
+		model = model,
+		prompt = prompt,
+		promptPart = promptPart,
+		occupant = nil,
+		hideCFrame = base * CFrame.new(0, 3, 0.25),  -- dentro, mirando hacia la puerta
+		exitCFrame = base * CFrame.new(0, 3, -3.2),  -- delante de la puerta
+	}
+	prompt.Triggered:Connect(function(player)
+		onClosetTriggered(closet, player)
+	end)
+	model.Parent = folder
+	return closet
+end
+
+local function buildClosets(info)
+	local map = info.map
+	local folder = Instance.new("Folder")
+	folder.Name = "Closets"
+	folder.Parent = map
+
+	local bases = {}
+	local custom = map:FindFirstChild("HidingSpots")
+	if custom then
+		for _, part in ipairs(custom:GetChildren()) do
+			if part:IsA("BasePart") then
+				hideMarker(part)
+				table.insert(bases, part.CFrame * CFrame.new(0, -part.Size.Y / 2, 0))
+			end
+		end
+	end
+	if #bases == 0 then
+		local pivot = map:GetPivot()
+		for _, spot in ipairs(DEFAULT_CLOSETS) do
+			local position = spot.position + Vector3.new(0, FLOOR_Y, 0)
+			table.insert(bases, pivot * CFrame.lookAt(position, position + spot.facing))
+		end
+	end
+	for _, base in ipairs(bases) do
+		table.insert(info.closets, buildCloset(info, folder, base))
+	end
+end
+
+---------------------------------------------------------------------------
+-- La criatura
+---------------------------------------------------------------------------
+local function buildCreature(position)
+	local model = Instance.new("Model")
+	model.Name = "Acechador"
+
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size = Vector3.new(2, 2, 1)
+	root.Transparency = 1
+	root.CFrame = CFrame.new(position + Vector3.new(0, 4, 0))
+	root.Parent = model
+	model.PrimaryPart = root
+
+	-- Piezas visibles soldadas al tronco (sin colisiones: solo choca el tronco)
+	local function limb(name, size, offset, color, material)
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Size = size
+		part.CFrame = root.CFrame * offset
+		part.Color = color
+		part.Material = material
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Massless = true
+		part.Parent = model
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = root
+		weld.Part1 = part
+		weld.Parent = part
+		return part
+	end
+	limb("Torso", Vector3.new(1.8, 3, 1), CFrame.new(0, 1.2, 0), CLOTH, Enum.Material.Fabric)
+	limb("LeftLeg", Vector3.new(0.6, 3.6, 0.6), CFrame.new(-0.5, -2.3, 0), CLOTH, Enum.Material.Fabric)
+	limb("RightLeg", Vector3.new(0.6, 3.6, 0.6), CFrame.new(0.5, -2.3, 0), CLOTH, Enum.Material.Fabric)
+	limb("LeftArm", Vector3.new(0.45, 4.4, 0.45),
+		CFrame.new(-1.2, 0.5, -0.1) * CFrame.Angles(math.rad(-8), 0, math.rad(-6)), SKIN, Enum.Material.SmoothPlastic)
+	limb("RightArm", Vector3.new(0.45, 4.4, 0.45),
+		CFrame.new(1.2, 0.5, -0.1) * CFrame.Angles(math.rad(-8), 0, math.rad(6)), SKIN, Enum.Material.SmoothPlastic)
+	local headOffset = CFrame.new(0, 3.6, -0.25) * CFrame.Angles(math.rad(-12), 0, 0)
+	local head = limb("Head", Vector3.new(1.3, 1.7, 1.3), headOffset, SKIN, Enum.Material.SmoothPlastic)
+	for _, side in ipairs({ -1, 1 }) do
+		limb("Eye", Vector3.new(0.28, 0.14, 0.1), headOffset * CFrame.new(side * 0.3, 0.15, -0.66), EYES, Enum.Material.Neon)
+	end
+	local glow = Instance.new("PointLight") -- un brillo frío: a veces se le ve venir
+	glow.Color = EYES
+	glow.Brightness = 0.5
+	glow.Range = 8
+	glow.Parent = head
+
+	local humanoid = Instance.new("Humanoid")
+	humanoid.RigType = Enum.HumanoidRigType.R15
+	humanoid.HipHeight = 3
+	humanoid.WalkSpeed = CREATURE.PatrolSpeed
+	humanoid.UseJumpPower = true
+	humanoid.JumpPower = 0
+	humanoid.AutoJumpEnabled = false
+	humanoid.RequiresNeck = false
+	humanoid.BreakJointsOnDeath = false
+	humanoid.MaxHealth = 100000
+	humanoid.Health = 100000
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	for _, stateType in ipairs({
+		Enum.HumanoidStateType.FallingDown, Enum.HumanoidStateType.Ragdoll, Enum.HumanoidStateType.Seated,
+		Enum.HumanoidStateType.Climbing, Enum.HumanoidStateType.Jumping, Enum.HumanoidStateType.PlatformStanding,
+		Enum.HumanoidStateType.Swimming,
+	}) do
+		humanoid:SetStateEnabled(stateType, false)
+	end
+	humanoid.Parent = model
+
+	local footsteps = Instance.new("Sound")
+	footsteps.Name = "Footsteps"
+	footsteps.SoundId = CREATURE.FootstepsSoundId
+	footsteps.Looped = true
+	footsteps.Volume = 0.9
+	footsteps.RollOffMinDistance = 8
+	footsteps.RollOffMaxDistance = 70
+	footsteps.Parent = root
+
+	local alert = Instance.new("Sound")
+	alert.Name = "Alert"
+	alert.SoundId = CREATURE.AlertSoundId
+	alert.Volume = 0.7
+	alert.PlaybackSpeed = 0.45
+	alert.RollOffMaxDistance = 90
+	alert.Parent = root
+
+	return model, humanoid, root, head, footsteps, alert
+end
+
+local function patrolPoints(map)
+	local points = {}
+	local custom = map:FindFirstChild("PatrolPoints")
+	if custom then
+		for _, part in ipairs(custom:GetChildren()) do
+			if part:IsA("BasePart") then
+				hideMarker(part)
+				table.insert(points, (part.CFrame * CFrame.new(0, -part.Size.Y / 2, 0)).Position)
+			end
+		end
+	end
+	if #points == 0 then
+		local pivot = map:GetPivot()
+		for _, offset in ipairs(DEFAULT_PATROL) do
+			table.insert(points, (pivot * CFrame.new(offset + Vector3.new(0, FLOOR_Y, 0))).Position)
+		end
+	end
+	return points
+end
+
+local function farthestFromPlayers(map, points)
+	-- Las posiciones de los jugadores se leen una vez, no una por cada punto
+	local positions = {}
+	for _, player in ipairs(playersIn(map)) do
+		local root = getRoot(player)
+		if root then
+			table.insert(positions, root.Position)
+		end
+	end
+	local best, bestScore = points[1], -1
+	for _, point in ipairs(points) do
+		local nearest = math.huge
+		for _, position in ipairs(positions) do
+			nearest = math.min(nearest, (position - point).Magnitude)
+		end
+		if nearest &gt; bestScore then
+			best, bestScore = point, nearest
+		end
+	end
+	return best
+end
+
+---------------------------------------------------------------------------
+-- Movimiento (PathfindingService)
+---------------------------------------------------------------------------
+local function stopMoving(c)
+	c.waypoints = nil
+	c.pathGoal = nil
+	c.direct = false
+	c.humanoid:MoveTo(c.root.Position)
+end
+
+local function advanceWaypoint(c)
+	while c.waypoints do
+		c.waypointIndex = c.waypointIndex + 1
+		local waypoint = c.waypoints[c.waypointIndex]
+		if not waypoint then
+			c.waypoints = nil
+			return
+		end
+		if flatDistance(waypoint.Position, c.root.Position) &gt; 1.5 then
+			c.humanoid:MoveTo(waypoint.Position)
+			return
+		end
+	end
+end
+
+-- Calcula un camino hasta goal (como mucho cada repathEvery segundos si el destino no cambia)
+local function goTo(c, goal, repathEvery)
+	local now = os.clock()
+	if c.pathGoal and flatDistance(c.pathGoal, goal) &lt; 3 and now - c.pathTime &lt; repathEvery then
+		return
+	end
+	c.pathGoal = goal
+	c.pathTime = now
+	local ok = pcall(function()
+		c.path:ComputeAsync(c.root.Position, goal)
+	end)
+	if c.stopped then
+		return
+	end
+	if ok and c.path.Status == Enum.PathStatus.Success then
+		c.waypoints = c.path:GetWaypoints()
+		c.waypointIndex = 1
+		c.lastProgressPos = c.root.Position
+		c.lastProgressTime = os.clock()
+		advanceWaypoint(c)
+	else
+		c.waypoints = nil
+		c.retryAt = os.clock() + 0.5 -- no lo vuelve a intentar enseguida
+		c.humanoid:MoveTo(goal) -- sin camino: lo intenta en línea recta
+	end
+end
+
+local function stepMovement(c)
+	if c.waypoints then
+		local waypoint = c.waypoints[c.waypointIndex]
+		if waypoint and flatDistance(waypoint.Position, c.root.Position) &lt; 2.5 then
+			advanceWaypoint(c)
+		end
+	end
+	local now = os.clock()
+	if (c.root.Position - c.lastProgressPos).Magnitude &gt; 1 then
+		c.lastProgressPos = c.root.Position
+		c.lastProgressTime = now
+		c.stalls = 0
+	elseif (c.waypoints or c.pathGoal or c.direct) and now - c.lastProgressTime &gt; 2.5 then
+		-- Tiene a dónde ir y no avanza: tira el camino para que se recalcule
+		c.lastProgressTime = now
+		c.stalls = c.stalls + 1
+		c.waypoints = nil
+		c.pathGoal = nil
+		if c.direct then
+			-- Algo que los rayos no vieron le corta el paso: un rato solo con caminos calculados
+			c.direct = false
+			c.noDirectUntil = now + 3
+		end
+	end
+end
+
+-- Si se atasca varias veces seguidas, reaparece en el punto de patrulla más lejano a los jugadores
+local function unstick(c)
+	local point = farthestFromPlayers(c.map, c.points)
+	if point then
+		c.model:PivotTo(CFrame.new(point + Vector3.new(0, 4, 0)))
+	end
+	c.stalls = 0
+	c.waypoints = nil
+	c.pathGoal = nil
+	c.direct = false
+	c.patrolGoal = nil
+	c.lastProgressPos = c.root.Position
+	c.lastProgressTime = os.clock()
+end
+
+-- El suelo que hay debajo de una posición (si salta o está subido a algo)
+local function floorBelow(c, position)
+	local hit = workspace:Raycast(position + Vector3.new(0, 1, 0), Vector3.new(0, -15, 0), worldParams(c))
+	if hit then
+		return hit.Position
+	end
+	return position
+end
+
+-- Un sitio con suelo y libre de obstáculos cerca de position (o nil)
+local function openSpot(c, position)
+	local hit = workspace:Raycast(position + Vector3.new(0, 3, 0), Vector3.new(0, -10, 0), worldParams(c))
+	if not hit or hit.Normal.Y &lt; 0.7 then
+		return nil
+	end
+	if #workspace:GetPartBoundsInRadius(hit.Position + Vector3.new(0, 3, 0), 1.8, c.overlapParams) &gt; 0 then
+		return nil
+	end
+	return hit.Position
+end
+
+-- El suelo justo debajo de una posición (o nil si no hay suelo cerca)
+local function groundAt(c, position)
+	local hit = workspace:Raycast(position + Vector3.new(0, 1, 0), Vector3.new(0, -8, 0), worldParams(c))
+	return hit and hit.Position
+end
+
+-- ¿Puede ir en línea recta hasta targetPosition? Cerca, en el mismo suelo y sin nada en medio
+-- (rayos a la altura de los pies y del pecho, por el centro y por los dos lados del cuerpo).
+-- Si es así no hace falta calcular un camino: es lo que más gasta durante una persecución.
+local function directPathClear(c, targetPosition)
+	if DIRECT_CHASE_RANGE &lt;= 0 then
+		return false
+	end
+	local from = groundAt(c, c.root.Position - Vector3.new(0, 3, 0))
+	local to = groundAt(c, targetPosition - Vector3.new(0, 2, 0))
+	if not from or not to or math.abs(from.Y - to.Y) &gt; 1 then
+		return false
+	end
+	local delta = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+	local distance = delta.Magnitude
+	if distance &gt; DIRECT_CHASE_RANGE then
+		return false
+	end
+	if distance &lt; 0.5 then
+		return true
+	end
+	local side = delta.Unit:Cross(Vector3.yAxis) * AGENT.AgentRadius
+	for _, height in ipairs({ 1.2, 4.5 }) do
+		for _, offset in ipairs({ Vector3.zero, side, -side }) do
+			if workspace:Raycast(from + Vector3.new(0, height, 0) + offset, delta, worldParams(c)) then
+				return false
+			end
+		end
+	end
+	-- Sin huecos ni escalones a mitad de camino
+	local middle = groundAt(c, (from + to) / 2 + Vector3.new(0, 2, 0))
+	return middle ~= nil and math.abs(middle.Y - from.Y) &lt;= 1
+end
+
+---------------------------------------------------------------------------
+-- Sentidos
+---------------------------------------------------------------------------
+local function hasLineOfSight(c, player)
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	if not head then
+		return false
+	end
+	local origin = c.head.Position
+	return workspace:Raycast(origin, head.Position - origin, worldParams(c)) == nil
+end
+
+-- ¿Le está apuntando este jugador con la linterna?
+local function lightPointsAt(c, player)
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	local attachment = head and head:FindFirstChild("FlashlightAttachment")
+	local light = attachment and attachment:FindFirstChildOfClass("SpotLight")
+	if not light or not light.Enabled then
+		return false
+	end
+	local delta = c.head.Position - attachment.WorldPosition
+	local distance = delta.Magnitude
+	return distance &gt; 0
+		and distance &lt;= light.Range
+		and attachment.WorldCFrame.LookVector:Dot(delta.Unit) &gt;= math.cos(math.rad(light.Angle / 2))
+end
+
+-- Devuelve el jugador detectado más cercano, su distancia y la del objetivo actual (si sigue detectado)
+local function senseTarget(c)
+	local best, bestDistance, currentDistance = nil, math.huge, nil
+	local look = c.root.CFrame.LookVector
+	local cosView = math.cos(math.rad(CREATURE.FieldOfView / 2))
+	for _, player in ipairs(playersIn(c.map)) do
+		local root = getRoot(player)
+		local humanoid = getHumanoid(player)
+		if not hiddenIn[player] and root and humanoid and humanoid.Health &gt; 0 then
+			local offset = root.Position - c.root.Position
+			local distance = offset.Magnitude
+			local detected = distance &lt;= CREATURE.HearRange
+			if not detected and distance &gt; 0 then
+				local lit = player:GetAttribute("FlashlightOn") == true
+				local range = lit and CREATURE.SightRangeLit or CREATURE.SightRange
+				if distance &lt;= range then
+					local inView = look:Dot(offset.Unit) &gt;= cosView
+					if (inView or (lit and lightPointsAt(c, player))) and hasLineOfSight(c, player) then
+						detected = true
+					end
+				end
+			end
+			if detected then
+				if player == c.target then
+					currentDistance = distance
+				end
+				if distance &lt; bestDistance then
+					best, bestDistance = player, distance
+				end
+			end
+		end
+	end
+	return best, bestDistance, currentDistance
+end
+
+---------------------------------------------------------------------------
+-- Comportamiento: patrullar, perseguir, buscar
+---------------------------------------------------------------------------
+local function setTarget(c, player)
+	if c.target and c.target ~= player and c.target.Parent == Players then
+		c.target:SetAttribute("Chased", false)
+	end
+	c.target = player
+	if player then
+		player:SetAttribute("Chased", true)
+	end
+end
+
+local function startPatrol(c)
+	setTarget(c, nil)
+	c.state = "patrol"
+	c.humanoid.WalkSpeed = CREATURE.PatrolSpeed
+	c.patrolGoal = nil
+	c.pathGoal = nil
+	c.waypoints = nil
+	c.direct = false
+end
+
+local function startChase(c, player)
+	local isNew = c.state ~= "chase"
+	setTarget(c, player)
+	c.state = "chase"
+	c.humanoid.WalkSpeed = CREATURE.ChaseSpeed
+	c.pathGoal = nil
+	if isNew then
+		c.alert:Play()
+	end
+	if os.clock() - (lastWarned[player] or 0) &gt; 10 then
+		lastWarned[player] = os.clock()
+		notify(player, "¡Te ha visto! Corre y escóndete en un armario")
+	end
+end
+
+local function startSearch(c)
+	setTarget(c, nil)
+	c.state = "search"
+	c.humanoid.WalkSpeed = CREATURE.SearchSpeed
+	c.searchUntil = os.clock() + CREATURE.SearchTime + 4 -- tiempo para llegar y husmear
+	c.pathGoal = nil
+	c.waypoints = nil
+	c.direct = false
+	if c.lastSeenPos then
+		goTo(c, floorBelow(c, c.lastSeenPos), 99)
+	end
+end
+
+local function catch(c, player)
+	doomed[player] = true -- ya no puede esconderse: el susto es definitivo
+	c.state = "cooldown"
+	c.cooldownUntil = os.clock() + 3
+	stopMoving(c)
+	setTarget(c, nil)
+	caughtEvent:FireClient(player, c.model)
+	local character = player.Character
+	task.delay(0.6, function() -- tiempo para el susto
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health &gt; 0 and player.Character == character and isPlaying(player, c.map) then
+			local carried = player:GetAttribute("FusesCarried") or 0
+			release(player, false)
+			humanoid.Health = 0
+			-- El aviso a los demás va después del de FuseServer, para que no lo tape
+			task.delay(0.3, function()
+				local text = CREATURE.DisplayName .. " ha atrapado a " .. player.DisplayName
+				if carried == 1 then
+					text = text .. " (ha soltado un fusible)"
+				elseif carried &gt; 1 then
+					text = text .. " (ha soltado " .. carried .. " fusibles)"
+				end
+				for _, other in ipairs(playersIn(c.map)) do
+					notify(other, text)
+				end
+			end)
+		end
+		doomed[player] = nil
+	end)
+end
+
+local function nextPatrolPoint(c)
+	local options = {}
+	for _, point in ipairs(c.points) do
+		if flatDistance(point, c.root.Position) &gt; 12 then
+			table.insert(options, point)
+		end
+	end
+	if #options == 0 then
+		options = c.points
+	end
+	return options[rng:NextInteger(1, #options)]
+end
+
+local function think(c)
+	local now = os.clock()
+	if c.state == "cooldown" then
+		if now &gt;= c.cooldownUntil then
+			startPatrol(c)
+		end
+		return
+	end
+
+	local seen, seenDistance, currentDistance = senseTarget(c)
+	-- Sigue al mismo jugador salvo que otro esté claramente más cerca (no salta de uno a otro)
+	if c.state == "chase" and currentDistance and seen ~= c.target and seenDistance &gt; currentDistance - 4 then
+		seen = c.target
+	end
+	if seen then
+		if c.state ~= "chase" or seen ~= c.target then
+			startChase(c, seen)
+		end
+		c.lastSeenPos = getRoot(seen).Position
+		c.lastSeenTime = now
+	end
+
+	if c.state == "chase" then
+		local target = c.target
+		local root = target and getRoot(target)
+		if not root or not isPlaying(target, c.map) or hiddenIn[target] or now - c.lastSeenTime &gt; CREATURE.LoseTime then
+			startSearch(c)
+			return
+		end
+		-- ¿Lo alcanza? Se decide antes de recalcular el camino, que puede tardar un momento
+		local offset = root.Position - c.root.Position
+		if seen == target and flatDistance(root.Position, c.root.Position) &lt;= CREATURE.CatchDistance
+			and math.abs(offset.Y) &lt; 7 and hasLineOfSight(c, target) then
+			catch(c, target)
+			return
+		end
+		if seen == target and now &gt;= c.noDirectUntil and directPathClear(c, root.Position) then
+			-- Te tiene a la vista y no hay nada en medio: va recto, sin calcular camino
+			c.direct = true
+			c.waypoints = nil
+			c.pathGoal = nil
+			c.humanoid:MoveTo(root.Position)
+		else
+			c.direct = false
+			goTo(c, floorBelow(c, c.lastSeenPos), 0.4)
+		end
+	elseif c.state == "search" then
+		if now &gt;= c.searchUntil then
+			startPatrol(c)
+		elseif not c.waypoints and now &gt;= c.retryAt then
+			-- Ha llegado: husmea por los alrededores de donde te perdió (solo sitios con suelo libre)
+			local center = c.lastSeenPos or c.root.Position
+			local spot = nil
+			for _ = 1, 5 do
+				spot = openSpot(c, center + Vector3.new(rng:NextNumber(-8, 8), 0, rng:NextNumber(-8, 8)))
+				if spot then
+					break
+				end
+			end
+			c.pathGoal = nil
+			goTo(c, spot or floorBelow(c, center), 99)
+		end
+	else -- patrulla
+		if now &lt; c.pauseUntil or c.waypoints or now &lt; c.retryAt then
+			return
+		end
+		if c.patrolGoal and flatDistance(c.patrolGoal, c.root.Position) &lt; 4 then
+			c.patrolGoal = nil
+			stopMoving(c)
+			c.pauseUntil = now + rng:NextNumber(1, 2.5) -- se para a escuchar
+			return
+		end
+		if not c.patrolGoal then
+			c.patrolGoal = nextPatrolPoint(c)
+		end
+		c.pathGoal = nil
+		goTo(c, c.patrolGoal, 99)
+		if not c.waypoints then
+			c.patrolGoal = nil -- no hay camino: la próxima vez elige otro punto
+		end
+	end
+end
+
+local function updateFootsteps(c)
+	local moving = c.root.AssemblyLinearVelocity.Magnitude &gt; 1.5
+	if moving and not c.footsteps.IsPlaying then
+		c.footsteps:Play()
+	elseif not moving and c.footsteps.IsPlaying then
+		c.footsteps:Stop()
+	end
+	if c.state == "chase" then
+		c.footsteps.PlaybackSpeed = 0.95
+	else
+		c.footsteps.PlaybackSpeed = 0.6
+	end
+end
+
+local function updateDistances(c)
+	for _, player in ipairs(playersIn(c.map)) do
+		local root = getRoot(player)
+		local distance = 999
+		if root then
+			distance = math.floor((root.Position - c.root.Position).Magnitude + 0.5)
+		end
+		if player:GetAttribute("CreatureDistance") ~= distance then
+			player:SetAttribute("CreatureDistance", distance)
+		end
+	end
+end
+
+local function runCreature(c)
+	local nextDistances = 0
+	while not c.stopped and c.model.Parent ~= nil do
+		local ok, err = pcall(function()
+			refreshQueryParams(c)
+			think(c)
+			if not c.stopped then
+				stepMovement(c)
+				if c.stalls &gt;= 3 then
+					unstick(c)
+				end
+				updateFootsteps(c)
+				if os.clock() &gt;= nextDistances then
+					nextDistances = os.clock() + 0.25
+					updateDistances(c)
+				end
+			end
+		end)
+		if not ok then
+			warn("[CreatureServer] " .. tostring(err))
+		end
+		task.wait(TICK)
+	end
+	setTarget(c, nil)
+	c.waypoints = nil
+	c.path:Destroy() -- el camino no va dentro del mapa: se libera aquí
+end
+
+---------------------------------------------------------------------------
+-- Partidas
+---------------------------------------------------------------------------
+local function spawnCreature(info)
+	local map = info.map
+	if info.ended or info.creature or map.Parent ~= matchesFolder or map:GetAttribute("State") ~= "running" then
+		return
+	end
+	local points = patrolPoints(map)
+	local spawnPosition
+	local marker = map:FindFirstChild("CreatureSpawn")
+	if marker and marker:IsA("BasePart") then
+		hideMarker(marker)
+		spawnPosition = (marker.CFrame * CFrame.new(0, -marker.Size.Y / 2, 0)).Position
+	else
+		spawnPosition = farthestFromPlayers(map, points)
+	end
+
+	local model, humanoid, root, head, footsteps, alert = buildCreature(spawnPosition)
+	model.Parent = map
+	pcall(function()
+		root:SetNetworkOwner(nil) -- la mueve el servidor, no un jugador
+	end)
+	local rayParams, overlapParams = newQueryParams()
+
+	local c = {
+		map = map,
+		model = model,
+		humanoid = humanoid,
+		root = root,
+		head = head,
+		footsteps = footsteps,
+		alert = alert,
+		points = points,
+		path = PathfindingService:CreatePath(AGENT),
+		rayParams = rayParams,         -- los renueva refreshQueryParams en cada decisión
+		overlapParams = overlapParams,
+		state = "patrol",
+		target = nil,
+		lastSeenPos = nil,
+		lastSeenTime = 0,
+		waypoints = nil,
+		waypointIndex = 0,
+		pathGoal = nil,
+		pathTime = 0,
+		patrolGoal = nil,
+		pauseUntil = 0,
+		searchUntil = 0,
+		cooldownUntil = 0,
+		retryAt = 0,
+		lastProgressPos = root.Position,
+		lastProgressTime = os.clock(),
+		stalls = 0,
+		direct = false,        -- true = persigue en línea recta, sin camino calculado
+		noDirectUntil = 0,     -- hasta entonces no va recto (se atascó yendo recto)
+		stopped = false,
+	}
+	info.creature = c
+	for _, player in ipairs(playersIn(map)) do
+		notify(player, "Algo se ha despertado en el edificio...")
+	end
+	task.spawn(runCreature, c)
+end
+
+local function endMap(info)
+	if info.ended then
+		return
+	end
+	info.ended = true
+	if info.creature then
+		info.creature.stopped = true
+	end
+	for _, closet in ipairs(info.closets) do
+		if closet.occupant then
+			release(closet.occupant, false)
+		end
+	end
+end
+
+local function setupMap(map)
+	if maps[map] or not map:IsA("Model") then
+		return
+	end
+	local info = { map = map, closets = {}, creature = nil, ended = false, scheduled = false }
+	maps[map] = info
+	buildClosets(info)
+
+	local function onState()
+		local mapState = map:GetAttribute("State")
+		if mapState == "running" and not info.scheduled and CREATURE.Enabled then
+			info.scheduled = true
+			task.delay(CREATURE.SpawnDelay, function()
+				spawnCreature(info)
+			end)
+		elseif mapState == "ended" then
+			endMap(info)
+		end
+	end
+	map:GetAttributeChangedSignal("State"):Connect(onState)
+	onState()
+end
+
+matchesFolder.ChildAdded:Connect(setupMap)
+for _, map in ipairs(matchesFolder:GetChildren()) do
+	setupMap(map)
+end
+
+matchesFolder.ChildRemoved:Connect(function(map)
+	local info = maps[map]
+	if info then
+		endMap(info)
+		maps[map] = nil
+	end
+end)
+
+---------------------------------------------------------------------------
+-- Jugadores
+---------------------------------------------------------------------------
+local function onInMatchChanged(player)
+	if player:GetAttribute("InMatch") ~= true then
+		release(player, false) -- si estaba escondido, se suelta (MatchServer lo moverá)
+		doomed[player] = nil
+		player:SetAttribute("Chased", false)
+		player:SetAttribute("CreatureDistance", 999)
+	end
+end
+
+local function onPlayerAdded(player)
+	player:SetAttribute("Hidden", false)
+	player:SetAttribute("Chased", false)
+	player:SetAttribute("CreatureDistance", 999)
+	player:GetAttributeChangedSignal("InMatch"):Connect(function()
+		onInMatchChanged(player)
+	end)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in ipairs(Players:GetPlayers()) do
+	onPlayerAdded(player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	release(player, false)
+	doomed[player] = nil
+	lastWarned[player] = nil
+end)
+
+---------------------------------------------------------------------------
+-- Avisos de montaje (salen en Output, en la ventana del servidor)
+---------------------------------------------------------------------------
+local playerScripts = StarterPlayer:FindFirstChild("StarterPlayerScripts")
+if not (playerScripts and playerScripts:FindFirstChild("CreatureClient")) then
+	warn("[CreatureServer] Falta StarterPlayerScripts &gt; CreatureClient (LocalScript): no habrá efectos ni susto.")
+end
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="Script">
+      <Properties>
+        <string name="Name">ShopServer</string>
+        <ProtectedString name="Source">--[[
+	ShopServer  ·  Script  ·  ServerScriptService  ·  Fase 5
+	Tienda del lobby: un mostrador junto al punto de aparición donde se compra el Game
+	Pass de batería extendida (más segundos de luz). La partida se puede ganar sin él:
+	hay pilas gratis por el mapa.
+	  · Mantén E (o toca, o X en el mando) en «Comprar»: sale la ventana de compra de Roblox.
+	  · Al comprar, FlashlightServer sube la batería al momento (ya escucha la compra).
+	  · El ID del pase va en GameConfig.GamePass.ExtendedBatteryId, solo el número y sin
+	    comillas (0 = tienda sin configurar).
+	  · Si el juego es de tu cuenta, Roblox te da tu propio pase: verás «Ya tienes...» en
+	    vez de la ventana de compra. La ventana la ven los jugadores que no lo tienen.
+	  · Sitio propio (opcional): una Part ShopSpot dentro de Workspace &gt; Lobby; el mostrador
+	    se apoya en su cara de abajo y mira hacia su cara Front.
+	El precio del cartel lo pone ShopClient en cada pantalla (puede variar según el país).
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local MarketplaceService = game:GetService("MarketplaceService")
+local StarterPlayer = game:GetService("StarterPlayer")
+local Players = game:GetService("Players")
+
+local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
+local PASS = Config.GamePass
+local FL = Config.Flashlight
+local PASS_ID = tonumber(PASS.ExtendedBatteryId) or 0
+
+local WOOD = Color3.fromRGB(70, 48, 36)
+local SIGN = Color3.fromRGB(20, 20, 24)
+local GREEN = Color3.fromRGB(120, 230, 110)
+local AMBER = Color3.fromRGB(255, 205, 120)
+
+---------------------------------------------------------------------------
+-- Canales compartidos
+---------------------------------------------------------------------------
+local function getOrCreate(parent, className, name)
+	local object = parent:FindFirstChild(name)
+	if not object then
+		object = Instance.new(className)
+		object.Name = name
+		object.Parent = parent
+	end
+	return object
+end
+
+local flashlightRemotes = getOrCreate(ReplicatedStorage, "Folder", "FlashlightRemotes")
+local notifyRemote = getOrCreate(flashlightRemotes, "RemoteEvent", "FlashlightNotify")
+local shopRemotes = getOrCreate(ReplicatedStorage, "Folder", "ShopRemotes")
+local mouseRemote = getOrCreate(shopRemotes, "RemoteEvent", "PurchaseMouse") -- true = soltar el ratón
+
+local function notify(player, text)
+	if player.Parent == Players then
+		notifyRemote:FireClient(player, text)
+	end
+end
+
+local function hideMarker(part)
+	part.Anchored = true
+	part.Transparency = 1
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+end
+
+---------------------------------------------------------------------------
+-- El mostrador
+---------------------------------------------------------------------------
+local function shopBase(lobby)
+	local spot = lobby:FindFirstChild("ShopSpot")
+	if spot and spot:IsA("BasePart") then
+		hideMarker(spot)
+		return spot.CFrame * CFrame.new(0, -spot.Size.Y / 2, 0)
+	end
+	local spawnPad = lobby:FindFirstChild("LobbySpawn")
+	if spawnPad and spawnPad:IsA("BasePart") then
+		-- A la derecha del punto de aparición, mirando hacia él
+		return spawnPad.CFrame * CFrame.new(12, -spawnPad.Size.Y / 2, -2) * CFrame.Angles(0, math.rad(90), 0)
+	end
+	return nil
+end
+
+local function buildShop(lobby, base)
+	local model = Instance.new("Model")
+	model.Name = "Shop"
+	local function block(name, size, offset, color, material)
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Size = size
+		part.CFrame = base * offset
+		part.Anchored = true
+		part.Color = color
+		part.Material = material
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		part.Parent = model
+		return part
+	end
+
+	local counter = block("Counter", Vector3.new(5, 3.5, 2), CFrame.new(0, 1.75, 0), WOOD, Enum.Material.WoodPlanks)
+	-- Una pila grande de muestra sobre el mostrador, con brillo para verla a oscuras
+	local battery = block("DisplayBattery", Vector3.new(2.6, 1.2, 1.2), CFrame.new(0, 4.1, 0), GREEN, Enum.Material.SmoothPlastic)
+	battery.Shape = Enum.PartType.Cylinder
+	battery.CanCollide = false
+	local cap = block("DisplayCap", Vector3.new(0.3, 0.6, 0.6), CFrame.new(1.45, 4.1, 0), Color3.fromRGB(200, 200, 200),
+		Enum.Material.Metal)
+	cap.Shape = Enum.PartType.Cylinder
+	cap.CanCollide = false
+	local glow = Instance.new("PointLight")
+	glow.Color = GREEN
+	glow.Brightness = 1.2
+	glow.Range = 14
+	glow.Parent = battery
+
+	-- Cartel sobre dos postes, legible desde el frente (cara Front del mostrador)
+	block("PostLeft", Vector3.new(0.25, 5.6, 0.25), CFrame.new(-3.2, 2.8, 0.7), WOOD, Enum.Material.Wood)
+	block("PostRight", Vector3.new(0.25, 5.6, 0.25), CFrame.new(3.2, 2.8, 0.7), WOOD, Enum.Material.Wood)
+	local sign = block("Sign", Vector3.new(7, 3.2, 0.3), CFrame.new(0, 7.2, 0.7), SIGN, Enum.Material.SmoothPlastic)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	gui.Parent = sign
+	local function line(name, text, color, top, height)
+		local label = Instance.new("TextLabel")
+		label.Name = name
+		label.Text = text
+		label.TextColor3 = color
+		label.Position = UDim2.fromScale(0.04, top)
+		label.Size = UDim2.fromScale(0.92, height)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.GothamBold
+		label.TextScaled = true
+		label.Parent = gui
+		return label
+	end
+	line("Title", "BATERÍA EXTENDIDA", AMBER, 0.06, 0.34)
+	line("Perk", FL.ExtendedBatterySeconds .. " s de luz en vez de " .. FL.BaseBatterySeconds,
+		Color3.fromRGB(230, 230, 230), 0.42, 0.26)
+	line("Price", "", GREEN, 0.72, 0.22)
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "ShopPrompt"
+	prompt.ActionText = "Comprar"
+	prompt.ObjectText = "Batería extendida"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = 0.5
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = counter
+
+	model.Parent = lobby
+	return model
+end
+
+local function onShopTriggered(player)
+	if player:GetAttribute("HasExtendedBattery") == true then
+		notify(player, "Ya tienes la batería extendida (" .. FL.ExtendedBatterySeconds .. " s de luz)")
+		return
+	end
+	if PASS_ID == 0 then
+		notify(player, "La tienda no está configurada: falta el ID del Game Pass en GameConfig")
+		return
+	end
+	mouseRemote:FireClient(player, true) -- ShopClient suelta el ratón para poder pulsar
+	local ok, err = pcall(function()
+		MarketplaceService:PromptGamePassPurchase(player, PASS_ID)
+	end)
+	if not ok then
+		mouseRemote:FireClient(player, false)
+		warn("[ShopServer] No se pudo abrir la compra: " .. tostring(err))
+		notify(player, "No se pudo abrir la compra. Inténtalo otra vez.")
+	end
+end
+
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, gamePassId, wasPurchased)
+	if PASS_ID == 0 or gamePassId ~= PASS_ID or player.Parent ~= Players then
+		return
+	end
+	mouseRemote:FireClient(player, false) -- ventana cerrada: el ratón vuelve a la primera persona
+	if wasPurchased then
+		notify(player, "¡Gracias! Batería extendida activada: " .. FL.ExtendedBatterySeconds .. " s de luz")
+	end
+end)
+
+---------------------------------------------------------------------------
+-- Avisos de montaje (salen en Output, en la ventana del servidor)
+---------------------------------------------------------------------------
+if type(PASS.ExtendedBatteryId) ~= "number" then
+	warn("[ShopServer] GameConfig.GamePass.ExtendedBatteryId tiene que ser un número sin comillas.")
+end
+local playerScripts = StarterPlayer:FindFirstChild("StarterPlayerScripts")
+local shopClient = playerScripts and playerScripts:FindFirstChild("ShopClient")
+if not (shopClient and shopClient:IsA("LocalScript")) then
+	warn("[ShopServer] Falta el LocalScript StarterPlayerScripts &gt; ShopClient: en PC no se podrá pulsar la compra.")
+end
+
+---------------------------------------------------------------------------
+-- Arranque: espera al lobby (MatchServer puede construirlo al pulsar Play)
+---------------------------------------------------------------------------
+local lobby = workspace:WaitForChild("Lobby", 60)
+if not lobby then
+	warn("[ShopServer] No hay Workspace &gt; Lobby: no se ha puesto la tienda.")
+	return
+end
+
+local shop = lobby:FindFirstChild("Shop")
+if not shop then
+	local base = shopBase(lobby)
+	if not base then
+		warn("[ShopServer] No encuentro LobbySpawn ni ShopSpot en el lobby: no se ha puesto la tienda.")
+		return
+	end
+	shop = buildShop(lobby, base)
+end
+
+local prompt = shop:FindFirstChildWhichIsA("ProximityPrompt", true)
+if prompt then
+	prompt.Triggered:Connect(onShopTriggered)
+else
+	warn("[ShopServer] La tienda del lobby no tiene ProximityPrompt.")
+end
+
+-- Texto común del precio (ShopClient lo cambia en cada pantalla por el precio de ese jugador)
+local priceLabel = shop:FindFirstChild("Price", true)
+if priceLabel and priceLabel:IsA("TextLabel") then
+	if PASS_ID == 0 then
+		priceLabel.Text = "Sin configurar: pon el ID del pase en GameConfig"
+	else
+		priceLabel.Text = "Game Pass  ·  pulsa «Comprar»"
+	end
+end
+if PASS_ID == 0 then
+	print("[ShopServer] Tienda puesta. Funcionará cuando pongas el ID del Game Pass en GameConfig.")
+end
+</ProtectedString>
+      </Properties>
+    </Item>
+    </Item>
+  <Item class="ServerStorage">
+    <Properties>
+      <string name="Name">ServerStorage</string>
+    </Properties>
+    <Item class="ModuleScript">
+      <Properties>
+        <string name="Name">BuildPrototype</string>
+        <ProtectedString name="Source">--[[
+	BuildPrototype  ·  ModuleScript  ·  ServerStorage  ·  Fase 2
+	Construye lo que falte del prototipo:
+	  · Workspace &gt; Lobby: suelo, farolas, punto de aparición y 3 salas.
+	  · ServerStorage &gt; Maps &gt; TestBuilding: el edificio que se copia en cada partida.
+	Además guarda la sala de la fase 1 (TestRoom) en ServerStorage y borra el
+	constructor anterior (BuildTestRoom), al que sustituye.
+	Se ejecuta en modo edición, desde la Command Bar:
+
+		require(game.ServerStorage.BuildPrototype:Clone())()
+
+	(Con :Clone(), Studio usa siempre la versión actual de este script.)
+	Solo crea lo que no existe: para reconstruir algo, bórralo y vuelve a ejecutarlo.
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local H = 14             -- altura de las paredes del edificio
+local Y = 1 + H / 2      -- centro de las paredes interiores (el suelo acaba en y = 1)
+local OY = (H + 1) / 2   -- centro de las paredes exteriores (de y = 0 a y = 15)
+local LOBBY_CENTER = Vector3.new(0, 0, 160) -- lejos del origen, donde se edita el mapa
+
+local WALL = Color3.fromRGB(92, 90, 86)
+local DARK = Color3.fromRGB(58, 56, 53)
+local WOOD = Color3.fromRGB(105, 82, 60)
+local METAL = Color3.fromRGB(70, 70, 76)
+local SIGN = Color3.fromRGB(20, 20, 24)
+local ROOM_COLORS = {
+	Color3.fromRGB(70, 140, 255),
+	Color3.fromRGB(80, 210, 120),
+	Color3.fromRGB(190, 110, 255),
+}
+
+local function block(parent, name, size, position, color, material)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.CFrame = CFrame.new(position)
+	part.Color = color or WALL
+	part.Material = material or Enum.Material.Concrete
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+	return part
+end
+
+-- Invisible y sin colisiones: para marcadores y zonas
+local function makeGhost(part)
+	part.Transparency = 1
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	return part
+end
+
+-- Texto en una cara de una Part. lines = { {nombre, texto, color, alto de 0 a 1}, ... }
+local function addSignText(part, face, lines)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "SurfaceGui"
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0 -- se lee igual con luz o a oscuras
+	gui.Parent = part
+	local top = 0
+	for _, line in ipairs(lines) do
+		local label = Instance.new("TextLabel")
+		label.Name = line[1]
+		label.Text = line[2]
+		label.TextColor3 = line[3]
+		label.Position = UDim2.fromScale(0.04, top)
+		label.Size = UDim2.fromScale(0.92, line[4])
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.GothamBold
+		label.TextScaled = true
+		label.Parent = gui
+		top = top + line[4]
+	end
+	return gui
+end
+
+---------------------------------------------------------------------------
+-- Edificio de prueba (plantilla que se copia en cada partida)
+---------------------------------------------------------------------------
+-- Tres alas conectadas. Cada arbol de pasillos alcanza todas sus celdas.
+local function winterWings(map)
+	local V, rgb = Vector3.new, Color3.fromRGB
+	local names = {"Archivo de cartas","Taller de juguetes","Camara de hielo"}
+	local colors = {rgb(86,45,44),rgb(69,76,56),rgb(64,86,103)}
+	local rng = Random.new(2512)
+	map.WallSouth:Destroy()
+	for _,x in ipairs({-18,18}) do
+		block(map,"Marco",V(24,15,1),V(x,7.5,30))
+	end
+	local markers = Instance.new("Folder")
+	markers.Name="Encuentros"
+	markers.Parent=map
+	for wing=1,3 do
+		local start=30+(wing-1)*60
+		local open, seen = {}, {}
+		local function edge(a,b) return math.min(a,b)*100+math.max(a,b) end
+		local function carve(id)
+			seen[id]=true
+			local x,z=(id-1)%5,math.floor((id-1)/5)
+			local adjacent={}
+			if x&gt;0 then table.insert(adjacent,id-1) end
+			if x&lt;4 then table.insert(adjacent,id+1) end
+			if z&gt;0 then table.insert(adjacent,id-5) end
+			if z&lt;4 then table.insert(adjacent,id+5) end
+			for i=#adjacent,2,-1 do
+				local j=rng:NextInteger(1,i)
+				adjacent[i],adjacent[j]=adjacent[j],adjacent[i]
+			end
+			for _,nextId in ipairs(adjacent) do
+				if not seen[nextId] then open[edge(id,nextId)]=true; carve(nextId) end
+			end
+		end
+		carve(23)
+		local folder=Instance.new("Folder")
+		folder.Name=names[wing]
+		folder.Parent=map
+		local function wall(s,p)
+			local M=Enum.Material
+			if s.Y==1 then return block(folder,"Bóveda",s,p,colors[wing],M.Slate) end
+			local sx=s.X==1 and 3 or s.X
+			local sz=s.Z==1 and 3 or s.Z
+			local base={M.Brick,M.Cobblestone,M.Slate}
+			local body={M.WoodPlanks,M.CorrodedMetal,M.Glacier}
+			local trim={M.Wood,M.DiamondPlate,M.Marble}
+			block(folder,"Zócalo",V(sx,3,sz),p-V(0,5.5,0),DARK,base[wing])
+			block(folder,"Paño",V(sx,9,sz),p+V(0,0.5,0),colors[wing],body[wing])
+			block(folder,"Cornisa",V(sx+0.12,2,sz+0.12),p+V(0,6,0),colors[wing]:Lerp(Color3.new(1,1,1),0.18),trim[wing])
+		end
+		block(folder,"Suelo",V(60,1,60),V(0,0.5,start+30),DARK)
+		wall(V(61,1,61),V(0,15,start+30))
+		wall(V(1,14,60),V(-30,8,start+30))
+		wall(V(1,14,60),V(30,8,start+30))
+		for id=1,25 do
+			local x,z=(id-1)%5,math.floor((id-1)/5)
+			local p=V(-24+x*12,8,start+6+z*12)
+			if x&lt;4 and not open[edge(id,id+1)] then wall(V(1,14,12),p+V(6,0,0)) end
+			if z&lt;4 and not open[edge(id,id+5)] then wall(V(12,14,1),p+V(0,0,6)) end
+			if z==4 and (wing==3 or x~=2) then wall(V(12,14,1),p+V(0,0,6)) end
+			if id%6==1 then
+				local pos=p+V(3,-7,3)
+				local M=Enum.Material
+				local function ornament(name,size,offset,color,material)
+					local o=block(folder,name,size,pos+offset,color,material)
+					o.CanCollide=false
+					o.CanQuery=false
+					return o
+				end
+				local wine,cream=rgb(117,26,36),rgb(206,192,152)
+				if wing==1 then
+					ornament("Buzón de Nochebuena",V(2.4,3.4,1.6),V(0,1.7,0),wine,M.CorrodedMetal)
+					ornament("Ranura",V(1.6,0.18,0.1),V(0,2.7,0.82),DARK,M.Metal)
+					for j=1,3 do ornament("Carta sin entregar",V(1.4,0.05,0.8),V(-1.3,0.09+j*0.055,j*0.2),cream,M.SmoothPlastic).Orientation=V(0,j*17,0) end
+				elseif wing==2 then
+					ornament("Caja de música",V(2.8,1.6,2.4),V(0,0.8,0),wine,M.WoodPlanks)
+					ornament("Lazo dorado",V(0.4,1.65,2.44),V(0,0.82,0),cream,M.Metal)
+					ornament("Soldadito",V(0.94,1.6,0.65),V(0,2.4,0),wine,M.Wood)
+					ornament("Cara pintada",V(0.79,0.8,0.72),V(0,3.55,0),cream,M.Wood).Shape=Enum.PartType.Ball
+					ornament("Chacó",V(0.84,0.83,0.76),V(0,4.25,0),DARK,M.Fabric)
+				else
+					for j=0,7 do ornament("Bastón helado",V(0.6,0.55,0.6),V(0,j*0.55+0.28,0),j%2==0 and cream or wine,M.Marble) end
+					for j=1,4 do
+						local a=j*math.pi/4
+						ornament("Curva del bastón",V(0.63,0.65,0.6),V(0.67*(1-math.cos(a)),4.13+0.67*math.sin(a),0),j%2==0 and wine or cream,M.Marble).Orientation=V(0,0,-math.deg(a))
+					end
+				end
+			end
+
+			if id==3 or id==13 then
+				makeGhost(block(markers,"Percha",V(1,1,1),p-V(0,7,0)))
+			end
+			if id==16 or id==9 then
+				local pila=map.BatteryPickups.Battery1:Clone()
+				pila.Position=p-V(0,6.3,0)
+				pila.Parent=folder
+			end
+		end
+		local sign=block(folder,"Rotulo",V(11,2,0.3),V(0,11,start+58),SIGN)
+		addSignText(sign,Enum.NormalId.Back,{{"Nombre",names[wing],rgb(255,209,141),1}})
+	end
+	for i,s in ipairs(map.PlayerSpawns:GetChildren()) do
+		s.Position=V((i%2==0 and 2 or -2),1.15,201+math.floor((i-1)/2)*3)
+	end
+end
+
+local function buildTestBuilding(pickupTag)
+	local map = Instance.new("Model")
+
+	-- Suelo, techo y paredes exteriores: 60 x 60 studs
+	block(map, "Floor", Vector3.new(60, 1, 60), Vector3.new(0, 0.5, 0), DARK)
+	block(map, "Ceiling", Vector3.new(62, 1, 62), Vector3.new(0, H + 1.5, 0), DARK)
+	block(map, "WallSouth", Vector3.new(62, H + 1, 1), Vector3.new(0, OY, 30.5))
+	block(map, "WallWest", Vector3.new(1, H + 1, 60), Vector3.new(-30.5, OY, 0))
+	block(map, "WallEast", Vector3.new(1, H + 1, 60), Vector3.new(30.5, OY, 0))
+	-- Pared norte con el hueco de la salida (x = 18..24)
+	block(map, "WallNorthA", Vector3.new(49, H + 1, 1), Vector3.new(-6.5, OY, -30.5))
+	block(map, "WallNorthB", Vector3.new(7, H + 1, 1), Vector3.new(27.5, OY, -30.5))
+	block(map, "ExitLintel", Vector3.new(6, 5, 1), Vector3.new(21, 12.5, -30.5))
+	block(map, "ExitThreshold", Vector3.new(6, 1, 1), Vector3.new(21, 0.5, -30.5), DARK)
+
+	-- Pared este-oeste con una puerta (zona de inicio -&gt; sala oeste)
+	block(map, "InnerWallA1", Vector3.new(13, H, 1), Vector3.new(-23.5, Y, 10))
+	block(map, "InnerWallA2", Vector3.new(41, H, 1), Vector3.new(9.5, Y, 10))
+	block(map, "DoorTopA", Vector3.new(6, 5, 1), Vector3.new(-14, 12.5, 10))
+
+	-- Pared norte-sur con una puerta (sala oeste -&gt; sala este)
+	block(map, "InnerWallB1", Vector3.new(1, H, 10), Vector3.new(0, Y, -25))
+	block(map, "InnerWallB2", Vector3.new(1, H, 24), Vector3.new(0, Y, -2))
+	block(map, "DoorTopB", Vector3.new(1, 5, 6), Vector3.new(0, 12.5, -17))
+
+	-- Obstáculos para que la linterna proyecte sombras
+	local props = Instance.new("Folder")
+	props.Name = "Props"
+	props.Parent = map
+	block(props, "Crate1", Vector3.new(4, 4, 4), Vector3.new(10, 3, 18), WOOD, Enum.Material.WoodPlanks)
+	block(props, "Crate2", Vector3.new(3, 3, 3), Vector3.new(-23, 2.5, 25), WOOD, Enum.Material.WoodPlanks)
+	block(props, "Pillar1", Vector3.new(2, H, 2), Vector3.new(16, Y, 14), WALL, Enum.Material.Concrete)
+	block(props, "Shelf1", Vector3.new(12, 6, 2), Vector3.new(-18, 4, -4), METAL, Enum.Material.Metal)
+	block(props, "Crate3", Vector3.new(4, 4, 4), Vector3.new(-8, 3, -25), WOOD, Enum.Material.WoodPlanks)
+	block(props, "Pillar2", Vector3.new(2, H, 2), Vector3.new(-15, Y, -16), WALL, Enum.Material.Concrete)
+	block(props, "Crate4", Vector3.new(4, 4, 4), Vector3.new(12, 3, -8), WOOD, Enum.Material.WoodPlanks)
+	block(props, "Crate5", Vector3.new(3, 3, 3), Vector3.new(12, 2.5, -22), WOOD, Enum.Material.WoodPlanks)
+	block(props, "Shelf2", Vector3.new(2, 6, 10), Vector3.new(26, 4, 2), METAL, Enum.Material.Metal)
+
+	-- Pilas (duplica una con Ctrl+D para poner más; la copia conserva la etiqueta)
+	local pickups = Instance.new("Folder")
+	pickups.Name = "BatteryPickups"
+	pickups.Parent = map
+	local function battery(name, position)
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Shape = Enum.PartType.Cylinder
+		part.Size = Vector3.new(1.4, 0.7, 0.7)
+		part.CFrame = CFrame.new(position)
+		part.Anchored = true
+		part.CanCollide = false
+		part.Color = Color3.fromRGB(120, 210, 90)
+		part.Material = Enum.Material.SmoothPlastic
+		part.Parent = pickups
+		local glow = Instance.new("PointLight") -- brillo tenue para encontrarla a oscuras
+		glow.Color = Color3.fromRGB(120, 255, 120)
+		glow.Brightness = 0.6
+		glow.Range = 5
+		glow.Parent = part
+		CollectionService:AddTag(part, pickupTag)
+	end
+	battery("Battery1", Vector3.new(10, 5.35, 18))    -- encima de Crate1
+	battery("Battery2", Vector3.new(-26, 1.35, -27))  -- rincón de la sala oeste
+	battery("Battery3", Vector3.new(25, 1.35, -26))   -- sala este, junto a la salida
+
+	-- Luz de emergencia roja sobre la primera puerta
+	local emergency = block(map, "EmergencyLight", Vector3.new(3, 0.6, 0.3), Vector3.new(-14, 10.6, 10.65),
+		Color3.fromRGB(255, 40, 30), Enum.Material.Neon)
+	local red = Instance.new("PointLight")
+	red.Color = Color3.fromRGB(255, 50, 40)
+	red.Brightness = 0.8
+	red.Range = 14
+	red.Parent = emergency
+
+	-- Salida: puerta (cerrada en la plantilla; MatchServer la abre según ExitOpen),
+	-- letrero y un pequeño vestíbulo con la zona de escape
+	block(map, "ExitDoor", Vector3.new(6, 9, 0.6), Vector3.new(21, 5.5, -30.5),
+		Color3.fromRGB(110, 30, 25), Enum.Material.Metal)
+	local exitSign = block(map, "ExitSign", Vector3.new(5, 1.2, 0.3), Vector3.new(21, 10.75, -29.85),
+		Color3.fromRGB(15, 20, 15), Enum.Material.SmoothPlastic)
+	addSignText(exitSign, Enum.NormalId.Back, { { "Label", "SALIDA", Color3.fromRGB(90, 255, 120), 1 } })
+	local green = Instance.new("PointLight")
+	green.Color = Color3.fromRGB(90, 255, 120)
+	green.Brightness = 0.5
+	green.Range = 10
+	green.Parent = exitSign
+
+	block(map, "VestibuleFloor", Vector3.new(8, 1, 11), Vector3.new(21, 0.5, -36.5), DARK)
+	block(map, "VestibuleWallW", Vector3.new(1, H, 10), Vector3.new(17.5, Y, -36))
+	block(map, "VestibuleWallE", Vector3.new(1, H, 10), Vector3.new(24.5, Y, -36))
+	block(map, "VestibuleWallN", Vector3.new(8, H, 1), Vector3.new(21, Y, -41.5))
+	block(map, "VestibuleCeiling", Vector3.new(8, 1, 11), Vector3.new(21, H + 1.5, -36.5), DARK)
+	makeGhost(block(map, "ExitZone", Vector3.new(6, 8, 7), Vector3.new(21, 5, -37)))
+
+	-- Puntos de aparición de los jugadores (invisibles, mirando hacia la puerta)
+	local spawns = Instance.new("Folder")
+	spawns.Name = "PlayerSpawns"
+	spawns.Parent = map
+	local spawnSpots = {
+		Vector3.new(-3, 1.1, 24), Vector3.new(3, 1.1, 24),
+		Vector3.new(-3, 1.1, 20), Vector3.new(3, 1.1, 20),
+	}
+	for i, position in ipairs(spawnSpots) do
+		makeGhost(block(spawns, "Spawn" .. i, Vector3.new(2, 0.2, 2), position))
+	end
+
+		for _,panel in ipairs(map:GetChildren()) do
+		if panel:IsA("BasePart") and panel.Name:find("Wall") then
+			local s=panel.Size
+			local size=Vector3.new(s.X==1 and 3 or s.X,s.Y,s.Z==1 and 3 or s.Z)
+			panel.Size=size
+			panel.Material=Enum.Material.Brick
+			block(map,"Revestimiento de madera",Vector3.new(size.X+0.08,3,size.Z+0.08),panel.Position-Vector3.new(0,(s.Y-3)/2,0),WOOD,Enum.Material.WoodPlanks)
+		end
+	end
+	winterWings(map)
+map.WorldPivot = CFrame.new() -- el origen del mapa es (0, 0, 0)
+	return map
+end
+
+---------------------------------------------------------------------------
+-- Lobby (de noche, con farolas: la oscuridad del juego también lo cubre)
+---------------------------------------------------------------------------
+local function buildLobby()
+	local c = LOBBY_CENTER
+	local lobby = Instance.new("Folder")
+	lobby.Name = "Lobby"
+
+	block(lobby, "Floor", Vector3.new(100, 1, 70), c + Vector3.new(0, 0.5, 0),
+		Color3.fromRGB(46, 50, 58), Enum.Material.Slate)
+
+	local spawnPad = Instance.new("SpawnLocation")
+	spawnPad.Name = "LobbySpawn"
+	spawnPad.Size = Vector3.new(8, 0.4, 8)
+	spawnPad.CFrame = CFrame.new(c + Vector3.new(0, 1.2, 22)) -- mira hacia las salas
+	spawnPad.Anchored = true
+	spawnPad.Color = Color3.fromRGB(70, 74, 86)
+	spawnPad.Material = Enum.Material.SmoothPlastic
+	spawnPad.TopSurface = Enum.SurfaceType.Smooth
+	spawnPad.Duration = 0 -- sin campo de fuerza
+	spawnPad.Neutral = true
+	spawnPad.Parent = lobby
+
+	-- Farolas
+	local lamps = Instance.new("Folder")
+	lamps.Name = "Lamps"
+	lamps.Parent = lobby
+	local lampSpots = {
+		Vector3.new(-40, 0, 4), Vector3.new(-13, 0, 4), Vector3.new(13, 0, 4), Vector3.new(40, 0, 4),
+		Vector3.new(-14, 0, 30), Vector3.new(14, 0, 30),
+	}
+	for i, offset in ipairs(lampSpots) do
+		local base = c + offset
+		block(lamps, "Post" .. i, Vector3.new(0.6, 10, 0.6), base + Vector3.new(0, 6, 0), METAL, Enum.Material.Metal)
+		local bulb = block(lamps, "Bulb" .. i, Vector3.new(1.4, 1.4, 1.4), base + Vector3.new(0, 11.6, 0),
+			Color3.fromRGB(255, 214, 160), Enum.Material.Neon)
+		bulb.Shape = Enum.PartType.Ball
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 210, 150)
+		light.Brightness = 1.4
+		light.Range = 30
+		light.Shadows = true
+		light.Parent = bulb
+	end
+
+	-- Cartel de bienvenida, encima de las salas
+	local welcome = block(lobby, "WelcomeSign", Vector3.new(36, 3.6, 0.4), c + Vector3.new(0, 15, -18.5), SIGN,
+		Enum.Material.SmoothPlastic)
+	addSignText(welcome, Enum.NormalId.Back, {
+		{ "Line1", "Entra en una sala  ·  de 1 a 4 jugadores", Color3.fromRGB(235, 235, 235), 0.5 },
+		{ "Line2", "Pulsa «Estoy listo» en el centro para empezar", Color3.fromRGB(255, 220, 140), 0.5 },
+	})
+
+	-- Salas: zona de color + punto central + 3 paredes + letrero
+	local rooms = Instance.new("Folder")
+	rooms.Name = "Rooms"
+	rooms.Parent = lobby
+	for i, x in ipairs({ -26, 0, 26 }) do
+		local color = ROOM_COLORS[i]
+		local center = c + Vector3.new(x, 0, -12)
+		local room = Instance.new("Model")
+		room.Name = "Room" .. i
+		room:SetAttribute("DisplayName", "Sala " .. i)
+
+		local zone = block(room, "Zone", Vector3.new(12, 0.2, 12), center + Vector3.new(0, 1.1, 0), color, Enum.Material.Neon)
+		zone.Transparency = 0.6
+		zone.CanCollide = false
+		zone.CanQuery = false
+		zone.CanTouch = false
+
+		-- Aquí aparece «Estoy listo» (lo crea MatchServer) y una luz del color de la sala
+		local readyPoint = makeGhost(block(room, "ReadyPoint", Vector3.new(1, 1, 1), center + Vector3.new(0, 4, 0)))
+		local glow = Instance.new("PointLight")
+		glow.Color = color
+		glow.Brightness = 1
+		glow.Range = 14
+		glow.Parent = readyPoint
+
+		block(room, "BackWall", Vector3.new(14, 8, 1), center + Vector3.new(0, 5, -6.5))
+		block(room, "LeftWall", Vector3.new(1, 8, 12), center + Vector3.new(-6.5, 5, 0))
+		block(room, "RightWall", Vector3.new(1, 8, 12), center + Vector3.new(6.5, 5, 0))
+
+		local sign = block(room, "Sign", Vector3.new(12, 3.5, 0.4), center + Vector3.new(0, 10.75, -6.5), SIGN,
+			Enum.Material.SmoothPlastic)
+		addSignText(sign, Enum.NormalId.Back, {
+			{ "Title", "SALA " .. i, color, 0.55 },
+			{ "Status", "Entra para jugar", Color3.fromRGB(230, 230, 230), 0.45 },
+		})
+
+		room.Parent = rooms
+	end
+		local V,rgb=Vector3.new,Color3.fromRGB
+	local timber=rgb(69,43,40)
+	local pine=rgb(23,63,48)
+	local red=rgb(169,38,50)
+	local gold=rgb(255,192,94)
+	local function prop(name,size,pos,color,mat)
+		return block(lobby,name,size,c+pos,color,mat or Enum.Material.WoodPlanks)
+	end
+	for _,z in ipairs({-35,35}) do prop("Pared",V(100,21,1),V(0,11,z),timber) end
+	for _,x in ipairs({-50,50}) do prop("Pared",V(1,21,70),V(x,11,0),timber) end
+	prop("Techo",V(101,1,71),V(0,22,0),timber)
+	for x=-48,48,8 do
+		prop("Viga",V(1,2,70),V(x,20,0),DARK)
+		local bulb=prop("Guirnalda",V(1,1,1),V(x,17+math.cos(x/7),-20),x%16==0 and red or gold,Enum.Material.Neon)
+		bulb.Shape=Enum.PartType.Ball
+	end
+	for _,x in ipairs({-43,43}) do
+		prop("Tronco",V(2,5,2),V(x,3,-19),timber)
+		for i=1,4 do
+			local w=12-2*i
+			local branch=prop("Abeto",V(w,3.4,w),V(x,3+i*2.5,-19),pine,Enum.Material.Grass)
+			branch.Orientation=V(0,14*i,0)
+			local bauble=prop("Adorno",V(0.9,0.9,0.9),V(x,3+i*2.5,-19+w/2),i%2==0 and red or gold,Enum.Material.Neon)
+			bauble.Shape=Enum.PartType.Ball
+		end
+		for i=1,3 do
+			local pos=V(x-5+i*2.8,2,-12+i%2*2)
+			prop("Regalo",V(2.4,2,2.4),pos,red)
+			prop("Cinta",V(0.4,2.05,2.45),pos,gold)
+		end
+	end
+	local warning=prop("Aviso",V(24,3,0.4),V(0,8,5),SIGN)
+	addSignText(warning,Enum.NormalId.Back,{{"Regla","Si ves dos ojos de ambar, apaga la luz.",gold,1}})
+
+	for _,part in ipairs(lobby:GetDescendants()) do
+		if part:IsA("BasePart") and part.Name=="Pared" then
+			local thick=V(part.Size.X==1 and 3 or part.Size.X,part.Size.Y,part.Size.Z==1 and 3 or part.Size.Z)
+			part.Size=thick
+			block(lobby,"Basamento de ladrillo",V(thick.X+0.16,4,thick.Z+0.16),part.Position-V(0,8.5,0),DARK,Enum.Material.Brick)
+		end
+	end
+	for _,x in ipairs({-20,20}) do
+		for j=1,12 do
+			local a=j*math.pi/6
+			prop("Corona de acebo",V(1.65,1.65,0.9),V(x+2.1*math.cos(a),9+2.1*math.sin(a),-33.1),pine,Enum.Material.Grass).Shape=Enum.PartType.Ball
+		end
+		prop("Lazo de terciopelo",V(2,0.8,1),V(x,7,-32.9),red,Enum.Material.Fabric)
+	end
+
+	return lobby
+end
+
+---------------------------------------------------------------------------
+return function()
+	-- Lee GameConfig si existe (una copia, para no usar una versión vieja en caché)
+	local configModule = ReplicatedStorage:FindFirstChild("GameConfig")
+	local config = configModule and require(configModule:Clone())
+	local pickupTag = config and config.BatteryPickups and config.BatteryPickups.Tag or "BatteryPickup"
+	local mapName = config and config.Match and config.Match.MapName or "TestBuilding"
+	local report = {}
+
+	-- Restos de la fase 1
+	local oldRoom = workspace:FindFirstChild("TestRoom")
+	if oldRoom then
+		local oldBackup = ServerStorage:FindFirstChild("TestRoom_Fase1")
+		if oldBackup then
+			oldBackup:Destroy()
+		end
+		oldRoom.Name = "TestRoom_Fase1"
+		oldRoom.Parent = ServerStorage
+		table.insert(report, "la sala de la fase 1 se ha guardado en ServerStorage &gt; TestRoom_Fase1")
+	end
+	local oldBuilder = ServerStorage:FindFirstChild("BuildTestRoom")
+	if oldBuilder then
+		oldBuilder:Destroy()
+		table.insert(report, "borrado ServerStorage &gt; BuildTestRoom (lo sustituye este script)")
+	end
+	local defaultSpawn = workspace:FindFirstChild("SpawnLocation")
+	if defaultSpawn and defaultSpawn:IsA("SpawnLocation") then
+		defaultSpawn:Destroy()
+		table.insert(report, "borrado el SpawnLocation de la plantilla Baseplate")
+	end
+
+	-- Mapa que se copia en cada partida
+	local maps = ServerStorage:FindFirstChild("Maps")
+	if not maps then
+		maps = Instance.new("Folder")
+		maps.Name = "Maps"
+		maps.Parent = ServerStorage
+	end
+	if maps:FindFirstChild(mapName) then
+		table.insert(report, "ServerStorage &gt; Maps &gt; " .. mapName .. " ya existía: no se ha tocado")
+	else
+		local map = buildTestBuilding(pickupTag)
+		map.Name = mapName
+		map.Parent = maps
+		table.insert(report, "creado ServerStorage &gt; Maps &gt; " .. mapName)
+	end
+
+	-- Lobby
+	if workspace:FindFirstChild("Lobby") then
+		table.insert(report, "Workspace &gt; Lobby ya existía: no se ha tocado")
+	else
+		buildLobby().Parent = workspace
+		table.insert(report, "creado Workspace &gt; Lobby")
+	end
+
+	print("[BuildPrototype]\n  · " .. table.concat(report, "\n  · "))
+end
+</ProtectedString>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript">
+        <Properties>
+          <string name="Name">FlashlightClient</string>
+          <ProtectedString name="Source">--[[
+	FlashlightClient  ·  LocalScript  ·  StarterPlayer &gt; StarterPlayerScripts
+	Primera persona, controles (F, botón táctil y mando), HUD de batería,
+	tu linterna pegada a la cámara y el parpadeo con poca batería.
+	El cliente solo PIDE encender o apagar: el servidor es quien decide.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
+local SoundService = game:GetService("SoundService")
+local StarterGui = game:GetService("StarterGui")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local isTouch = UserInputService.TouchEnabled
+
+---------------------------------------------------------------------------
+-- Primera persona
+---------------------------------------------------------------------------
+player.CameraMode = Enum.CameraMode.LockFirstPerson
+UserInputService.MouseIconEnabled = false
+StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+
+-- En TU pantalla tu cuerpo no proyecta sombras, para que no tape tu linterna
+local function hideOwnShadows(character)
+	local function apply(object)
+		if object:IsA("BasePart") then
+			object.CastShadow = false
+		end
+	end
+	for _, object in ipairs(character:GetDescendants()) do
+		apply(object)
+	end
+	character.DescendantAdded:Connect(apply)
+end
+if player.Character then
+	hideOwnShadows(player.Character)
+end
+player.CharacterAdded:Connect(hideOwnShadows)
+
+---------------------------------------------------------------------------
+-- Configuración y RemoteEvents (los crea FlashlightServer)
+---------------------------------------------------------------------------
+local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
+local FL = Config.Flashlight
+
+local remotes = ReplicatedStorage:WaitForChild("FlashlightRemotes")
+local toggleRemote = remotes:WaitForChild("ToggleFlashlight")
+local aimRemote = remotes:WaitForChild("FlashlightAim")
+local notifyRemote = remotes:WaitForChild("FlashlightNotify")
+
+local ATTACHMENT_NAME = "FlashlightAttachment"
+local LIGHT_NAME = "Flashlight"
+
+local clickSound = Instance.new("Sound")
+clickSound.Name = "FlashlightClick"
+clickSound.SoundId = FL.ClickSoundId
+clickSound.Volume = 0.6
+clickSound.Parent = SoundService
+
+local function playClick(speed)
+	clickSound.PlaybackSpeed = speed
+	clickSound:Play()
+end
+
+---------------------------------------------------------------------------
+-- HUD (se crea por código: no hace falta montar nada en StarterGui)
+---------------------------------------------------------------------------
+local playerGui = player:WaitForChild("PlayerGui")
+
+local function addCorner(parent, radius)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = radius
+	corner.Parent = parent
+end
+
+local function makeLabel(parent, alignment)
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 13
+	label.TextColor3 = Color3.fromRGB(200, 200, 200)
+	label.TextXAlignment = alignment
+	label.Text = ""
+	label.Parent = parent
+	return label
+end
+
+local hud = Instance.new("ScreenGui")
+hud.Name = "FlashlightHUD"
+hud.ResetOnSpawn = false
+hud.Parent = playerGui
+
+local panel = Instance.new("Frame")
+panel.Name = "BatteryPanel"
+panel.AnchorPoint = Vector2.new(0.5, 1)
+panel.Position = UDim2.new(0.5, 0, 1, -14)
+panel.Size = UDim2.fromOffset(250, 46)
+panel.BackgroundColor3 = Color3.fromRGB(8, 8, 10)
+panel.BackgroundTransparency = 0.35
+panel.BorderSizePixel = 0
+panel.Parent = hud
+addCorner(panel, UDim.new(0, 8))
+
+local titleLabel = makeLabel(panel, Enum.TextXAlignment.Left)
+titleLabel.Position = UDim2.fromOffset(12, 5)
+titleLabel.Size = UDim2.new(1, -24, 0, 16)
+
+local valueLabel = makeLabel(panel, Enum.TextXAlignment.Right)
+valueLabel.Position = UDim2.fromOffset(12, 5)
+valueLabel.Size = UDim2.new(1, -24, 0, 16)
+
+local barBack = Instance.new("Frame")
+barBack.Position = UDim2.fromOffset(12, 27)
+barBack.Size = UDim2.new(1, -24, 0, 10)
+barBack.BackgroundColor3 = Color3.fromRGB(40, 40, 45)
+barBack.BorderSizePixel = 0
+barBack.Parent = panel
+addCorner(barBack, UDim.new(0, 4))
+
+local barFill = Instance.new("Frame")
+barFill.Size = UDim2.fromScale(1, 1)
+barFill.BorderSizePixel = 0
+barFill.Parent = barBack
+addCorner(barFill, UDim.new(0, 4))
+
+-- Mensajes cortos ("Sin batería", "+45 s de batería"...)
+local toast = makeLabel(hud, Enum.TextXAlignment.Center)
+toast.AnchorPoint = Vector2.new(0.5, 0)
+toast.Position = UDim2.new(0.5, 0, 0.22, 0)
+toast.Size = UDim2.new(1, -40, 0, 30)
+toast.TextSize = 20
+toast.TextColor3 = Color3.fromRGB(235, 235, 235)
+toast.TextTransparency = 1
+toast.TextStrokeTransparency = 1
+
+-- Punto de mira (en móvil no hace falta)
+local crosshairGui = Instance.new("ScreenGui")
+crosshairGui.Name = "Crosshair"
+crosshairGui.IgnoreGuiInset = true
+crosshairGui.ResetOnSpawn = false
+crosshairGui.Enabled = not isTouch
+crosshairGui.Parent = playerGui
+
+local dot = Instance.new("Frame")
+dot.AnchorPoint = Vector2.new(0.5, 0.5)
+dot.Position = UDim2.fromScale(0.5, 0.5)
+dot.Size = UDim2.fromOffset(3, 3)
+dot.BackgroundColor3 = Color3.new(1, 1, 1)
+dot.BackgroundTransparency = 0.6
+dot.BorderSizePixel = 0
+dot.Parent = crosshairGui
+addCorner(dot, UDim.new(1, 0))
+
+-- Botón táctil (solo en pantallas táctiles), encima del botón de saltar
+local touchButton = nil
+if isTouch then
+	touchButton = Instance.new("TextButton")
+	touchButton.Name = "FlashlightButton"
+	touchButton.AnchorPoint = Vector2.new(1, 1)
+	touchButton.Position = UDim2.new(1, -36, 1, -230)
+	touchButton.Size = UDim2.fromOffset(80, 80)
+	touchButton.BackgroundTransparency = 0.2
+	touchButton.Font = Enum.Font.GothamBold
+	touchButton.TextSize = 16
+	touchButton.Text = "LUZ"
+	touchButton.Parent = hud
+	addCorner(touchButton, UDim.new(1, 0))
+
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Thickness = 2
+	stroke.Color = Color3.fromRGB(255, 240, 210)
+	stroke.Transparency = 0.4
+	stroke.Parent = touchButton
+end
+
+local function readBattery()
+	local max = player:GetAttribute("BatteryMax") or FL.BaseBatterySeconds
+	local battery = player:GetAttribute("Battery")
+	if battery == nil then
+		battery = max
+	end
+	return battery, max
+end
+
+local function updateHud()
+	local battery, max = readBattery()
+	local fraction = math.clamp(battery / math.max(max, 1), 0, 1)
+	local on = player:GetAttribute("FlashlightOn") == true
+
+	local title = "LINTERNA"
+	if player:GetAttribute("HasExtendedBattery") then
+		title = "LINTERNA+"
+	end
+	if not isTouch then
+		title = title .. "  [F]"
+	end
+	titleLabel.Text = title
+	valueLabel.Text = math.floor(fraction * 100 + 0.5) .. "%  ·  " .. math.ceil(battery) .. " s"
+
+	barFill.Size = UDim2.fromScale(fraction, 1)
+	if fraction &lt;= FL.LowBatteryFraction then
+		barFill.BackgroundColor3 = Color3.fromRGB(220, 60, 50)
+	elseif on then
+		barFill.BackgroundColor3 = Color3.fromRGB(255, 232, 170)
+	else
+		barFill.BackgroundColor3 = Color3.fromRGB(150, 140, 110)
+	end
+
+	if touchButton then
+		if on then
+			touchButton.BackgroundColor3 = Color3.fromRGB(255, 232, 170)
+			touchButton.TextColor3 = Color3.fromRGB(20, 20, 20)
+		else
+			touchButton.BackgroundColor3 = Color3.fromRGB(25, 25, 28)
+			touchButton.TextColor3 = Color3.fromRGB(230, 230, 230)
+		end
+	end
+end
+
+local toastId = 0
+local toastTween = nil
+local function showToast(text)
+	toastId = toastId + 1
+	local myId = toastId
+	if toastTween then
+		toastTween:Cancel()
+	end
+	toast.Text = text
+	toast.TextTransparency = 0
+	toast.TextStrokeTransparency = 0.6
+	task.delay(2.2, function()
+		if myId == toastId then
+			toastTween = TweenService:Create(toast, TweenInfo.new(0.8), {
+				TextTransparency = 1,
+				TextStrokeTransparency = 1,
+			})
+			toastTween:Play()
+		end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- Encender / apagar: F, botón táctil o Y en el mando
+---------------------------------------------------------------------------
+local lastPress = 0
+local lastPitchSent = nil
+
+local function requestToggle()
+	local now = os.clock()
+	if now - lastPress &lt; FL.ToggleCooldown then
+		return
+	end
+	lastPress = now
+
+	local battery = readBattery()
+	local isOn = player:GetAttribute("FlashlightOn") == true
+	if not isOn and battery &lt;= 0 then
+		playClick(0.6) -- clic "muerto": no hay batería
+	else
+		playClick(1)
+	end
+	toggleRemote:FireServer()
+end
+
+ContextActionService:BindAction("ToggleFlashlight", function(_, inputState)
+	if inputState == Enum.UserInputState.Begin then
+		requestToggle()
+	end
+	return Enum.ContextActionResult.Sink
+end, false, FL.ToggleKey, FL.ToggleGamepadButton)
+
+if touchButton then
+	touchButton.Activated:Connect(requestToggle)
+end
+
+notifyRemote.OnClientEvent:Connect(showToast)
+
+-- Solo estos atributos cambian el HUD (los demás, como CreatureDistance, no lo redibujan)
+local HUD_ATTRIBUTES = { Battery = true, BatteryMax = true, FlashlightOn = true, HasExtendedBattery = true }
+
+player.AttributeChanged:Connect(function(attribute)
+	if not HUD_ATTRIBUTES[attribute] then
+		return
+	end
+	if attribute == "FlashlightOn" then
+		if player:GetAttribute("FlashlightOn") then
+			lastPitchSent = nil -- al encender, enviar la orientación enseguida
+		elseif readBattery() &lt;= 0.15 then
+			playClick(0.6) -- se ha apagado sola por falta de batería
+		end
+	end
+	updateHud()
+end)
+updateHud()
+
+---------------------------------------------------------------------------
+-- Cada frame
+---------------------------------------------------------------------------
+local lastAimSent = 0
+
+local function getFlashlight(character)
+	local head = character and character:FindFirstChild("Head")
+	local attachment = head and head:FindFirstChild(ATTACHMENT_NAME)
+	local light = attachment and attachment:FindFirstChild(LIGHT_NAME)
+	return attachment, light
+end
+
+-- Devuelve 1 con batería normal; con poca, la luz se debilita y da tirones
+local function flickerFactor(owner, now)
+	local max = owner:GetAttribute("BatteryMax")
+	local battery = owner:GetAttribute("Battery")
+	if not max or not battery or max &lt;= 0 then
+		return 1
+	end
+	local fraction = battery / max
+	if fraction &gt;= FL.FlickerBelowFraction then
+		return 1
+	end
+	local lowness = 1 - fraction / FL.FlickerBelowFraction -- de 0 a 1 según se agota
+	local noise = math.noise(now * 9, (owner.UserId % 997) + 0.37)
+	if noise &lt; -0.45 + 0.45 * lowness then
+		return 0.05 -- apagón momentáneo
+	end
+	return 1 - 0.45 * lowness
+end
+
+RunService:BindToRenderStep("FlashlightFollow", Enum.RenderPriority.Camera.Value + 1, function()
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local now = os.clock()
+
+	-- 1) Tu linterna sigue exactamente a tu cámara (este cambio solo se ve en tu pantalla)
+	local myAttachment = getFlashlight(player.Character)
+	if myAttachment then
+		myAttachment.WorldCFrame = camera.CFrame * FL.LocalOffset
+	end
+
+	-- 2) Envía si miras arriba o abajo, para que tus compañeros vean tu haz moverse
+	if player:GetAttribute("FlashlightOn") and now - lastAimSent &gt;= 1 / FL.AimSendRate then
+		local pitch = math.asin(math.clamp(camera.CFrame.LookVector.Y, -1, 1))
+		if lastPitchSent == nil or math.abs(pitch - lastPitchSent) &gt; 0.02 then
+			lastAimSent = now
+			lastPitchSent = pitch
+			aimRemote:FireServer(pitch)
+		end
+	end
+
+	-- 3) Parpadeo con poca batería: tu linterna y las de tus compañeros
+	for _, other in ipairs(Players:GetPlayers()) do
+		local _, light = getFlashlight(other.Character)
+		if light then
+			light.Brightness = FL.Brightness * flickerFactor(other, now)
+		end
+	end
+
+	-- 4) La barra late cuando queda poca batería
+	local battery, max = readBattery()
+	if battery / math.max(max, 1) &lt;= FL.LowBatteryFraction then
+		barFill.BackgroundTransparency = 0.3 + 0.3 * math.sin(now * 8)
+	else
+		barFill.BackgroundTransparency = 0
+	end
+end)
+</ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="LocalScript">
+        <Properties>
+          <string name="Name">MusgueroClient</string>
+          <ProtectedString name="Source">local gui=game.Players.LocalPlayer:WaitForChild("PlayerGui")
+local tween=game:GetService("TweenService")
+game.ReplicatedStorage:WaitForChild("SustoDeEscarcha").OnClientEvent:Connect(function(model,hits)
+	local layer=Instance.new("ScreenGui")
+	layer.Name="Susto"
+	layer.DisplayOrder=100
+	layer.IgnoreGuiInset=true
+	layer.ResetOnSpawn=false
+	layer.Parent=gui
+	local view=Instance.new("ViewportFrame")
+	view.Size=UDim2.fromScale(1,1)
+	view.BackgroundColor3=Color3.fromRGB(23,6,9)
+	view.Ambient=Color3.fromRGB(155,151,110)
+	view.LightColor=Color3.fromRGB(255,198,128)
+	view.Parent=layer
+	if model and model.PrimaryPart then
+		local copy=model:Clone()
+		copy.Parent=view
+		local p=copy.PrimaryPart.Position
+		local cam=Instance.new("Camera")
+		cam.CFrame=CFrame.lookAt(p+Vector3.new(0,0,6),p)
+		cam.Parent=view
+		view.CurrentCamera=cam
+		tween:Create(cam,TweenInfo.new(0.18),{CFrame=CFrame.lookAt(p+Vector3.new(0,0,3.25),p)}):Play()
+	end
+	local label=Instance.new("TextLabel")
+	label.BackgroundTransparency=1
+	label.Size=UDim2.fromScale(0.9,0.11)
+	label.Position=UDim2.fromScale(0.05,0.82)
+	label.Font=Enum.Font.GothamBold
+	label.TextScaled=true
+	label.TextColor3=Color3.fromRGB(255,221,178)
+	label.Text=hits==1 and "TE HA VISTO  ·  Un susto más y te atrapa" or "EL MUSGUERO TE ATRAPÓ"
+	label.Parent=layer
+	local sound=Instance.new("Sound")
+	sound.SoundId="rbxasset://sounds/uuhhh.mp3"
+	sound.PlaybackSpeed=0.62
+	sound.Volume=0.8
+	sound.Parent=layer
+	sound:Play()
+	game:GetService("Debris"):AddItem(layer,1.5)
+end)</ProtectedString>
+        </Properties>
+      </Item>
+    <Item class="LocalScript">
+        <Properties>
+          <string name="Name">ObjectiveClient</string>
+          <ProtectedString name="Source">--[[
+	ObjectiveClient  ·  LocalScript  ·  StarterPlayer &gt; StarterPlayerScripts  ·  Fase 3
+	Enseña arriba el objetivo de la partida («Fusibles colocados 1/3 · llevas 1...»).
+	El texto lo pone el servidor en el atributo Objective del jugador; aquí solo se muestra
+	mientras estás dentro de una partida.
+]]
+
+local Players = game:GetService("Players")
+
+local player = Players.LocalPlayer
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "ObjectiveHUD"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local label = Instance.new("TextLabel")
+label.Name = "Objective"
+label.AnchorPoint = Vector2.new(0.5, 0)
+label.Position = UDim2.new(0.5, 0, 0, 10)
+label.Size = UDim2.new(1, -40, 0, 24)
+label.BackgroundTransparency = 1
+label.Font = Enum.Font.GothamBold
+label.TextScaled = true
+label.TextColor3 = Color3.fromRGB(255, 226, 170)
+label.TextStrokeTransparency = 0.5
+label.Text = ""
+label.Visible = false
+label.Parent = gui
+
+-- Que el texto encoja en pantallas pequeñas, pero no crezca de más en las grandes
+local sizeLimit = Instance.new("UITextSizeConstraint")
+sizeLimit.MaxTextSize = 18
+sizeLimit.MinTextSize = 10
+sizeLimit.Parent = label
+
+local function update()
+	local text = player:GetAttribute("Objective")
+	local show = player:GetAttribute("InMatch") == true and type(text) == "string" and text ~= ""
+	label.Visible = show
+	if show then
+		label.Text = text
+	end
+end
+
+player.AttributeChanged:Connect(function(attribute)
+	if attribute == "Objective" or attribute == "InMatch" then
+		update()
+	end
+end)
+update()
+</ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="LocalScript">
+        <Properties>
+          <string name="Name">CreatureClient</string>
+          <ProtectedString name="Source">--[[
+	CreatureClient  ·  LocalScript  ·  StarterPlayer &gt; StarterPlayerScripts  ·  Fase 4
+	Lo que notas cuando la criatura anda cerca:
+	  · Los bordes de la pantalla se oscurecen y el corazón late más rápido cuanto más
+	    cerca está; si te persigue, el borde se vuelve rojo.
+	  · Muy cerca, tu linterna parpadea.
+	  · Escondido en un armario: miras hacia la puerta y un aviso te dice cómo salir.
+	  · Si te atrapa: susto a pantalla completa.
+	Lee los atributos CreatureDistance, Chased, Hidden e InMatch que pone CreatureServer.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Debris = game:GetService("Debris")
+
+local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
+local CREATURE = Config.Creature or {}
+local player = Players.LocalPlayer
+local caughtEvent = ReplicatedStorage:WaitForChild("CreatureRemotes"):WaitForChild("CreatureCaught")
+local playerGui = player:WaitForChild("PlayerGui")
+
+local NEAR_RANGE = 38     -- a partir de esta distancia empiezan los efectos
+local FLICKER_RANGE = 16  -- más cerca de esto, tu linterna parpadea
+
+---------------------------------------------------------------------------
+-- Bordes oscuros (por debajo del resto de la interfaz)
+---------------------------------------------------------------------------
+local vignetteGui = Instance.new("ScreenGui")
+vignetteGui.Name = "CreatureVignette"
+vignetteGui.IgnoreGuiInset = true
+vignetteGui.ResetOnSpawn = false
+vignetteGui.DisplayOrder = -1
+vignetteGui.Parent = playerGui
+
+local edges = {}
+local function addEdge(position, size, rotation)
+	local frame = Instance.new("Frame")
+	frame.Position = position
+	frame.Size = size
+	frame.BorderSizePixel = 0
+	frame.BackgroundColor3 = Color3.new(0, 0, 0)
+	frame.BackgroundTransparency = 1
+	frame.Parent = vignetteGui
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = rotation
+	gradient.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	gradient.Parent = frame
+	table.insert(edges, frame)
+end
+addEdge(UDim2.fromScale(0, 0), UDim2.fromScale(0.35, 1), 0)      -- izquierda
+addEdge(UDim2.fromScale(0.65, 0), UDim2.fromScale(0.35, 1), 180) -- derecha
+addEdge(UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.35), 90)     -- arriba
+addEdge(UDim2.fromScale(0, 0.65), UDim2.fromScale(1, 0.35), 270) -- abajo
+
+---------------------------------------------------------------------------
+-- Aviso de escondido
+---------------------------------------------------------------------------
+local hudGui = Instance.new("ScreenGui")
+hudGui.Name = "CreatureHUD"
+hudGui.ResetOnSpawn = false
+hudGui.DisplayOrder = 1
+hudGui.Parent = playerGui
+
+local exitHint = "mantén E para salir"
+if UserInputService.TouchEnabled then
+	exitHint = "toca «Salir» para salir"
+elseif UserInputService.GamepadEnabled then
+	exitHint = "mantén X para salir"
+end
+
+local hiddenLabel = Instance.new("TextLabel")
+hiddenLabel.AnchorPoint = Vector2.new(0.5, 1)
+hiddenLabel.Position = UDim2.new(0.5, 0, 1, -72) -- encima del panel de batería
+hiddenLabel.Size = UDim2.new(1, -40, 0, 24)
+hiddenLabel.BackgroundTransparency = 1
+hiddenLabel.Font = Enum.Font.GothamBold
+hiddenLabel.TextScaled = true
+hiddenLabel.TextColor3 = Color3.fromRGB(190, 220, 255)
+hiddenLabel.TextStrokeTransparency = 0.5
+hiddenLabel.Text = "Escondido  ·  " .. exitHint
+hiddenLabel.Visible = false
+hiddenLabel.Parent = hudGui
+local sizeLimit = Instance.new("UITextSizeConstraint")
+sizeLimit.MaxTextSize = 18
+sizeLimit.MinTextSize = 10
+sizeLimit.Parent = hiddenLabel
+
+-- Al esconderte: miras hacia la puerta del armario y su aviso dice «Salir» (solo en tu pantalla)
+local localPrompt = nil
+
+local function nearestClosetPrompt(position)
+	local matches = workspace:FindFirstChild("Matches")
+	if not matches then
+		return nil
+	end
+	local best, bestDistance = nil, 5
+	-- Solo se miran los armarios (carpeta Closets de cada partida), no todo el edificio
+	for _, map in ipairs(matches:GetChildren()) do
+		local closets = map:FindFirstChild("Closets")
+		if closets then
+			for _, object in ipairs(closets:GetDescendants()) do
+				if object:IsA("ProximityPrompt") and object.Name == "ClosetPrompt" and object.Parent
+					and object.Parent:IsA("BasePart") then
+					local distance = (object.Parent.Position - position).Magnitude
+					if distance &lt; bestDistance then
+						best, bestDistance = object, distance
+					end
+				end
+			end
+		end
+	end
+	return best
+end
+
+player:GetAttributeChangedSignal("Hidden"):Connect(function()
+	if player:GetAttribute("Hidden") == true then
+		task.wait(0.1) -- deja que llegue la nueva posición
+		if player:GetAttribute("Hidden") ~= true then
+			return
+		end
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local prompt = root and nearestClosetPrompt(root.Position)
+		if prompt then
+			localPrompt = prompt
+			prompt.ActionText = "Salir"
+			local door = prompt.Parent.Position
+			local direction = Vector3.new(door.X - root.Position.X, 0, door.Z - root.Position.Z)
+			local camera = workspace.CurrentCamera
+			if camera and direction.Magnitude &gt; 0.1 then
+				local position = camera.CFrame.Position
+				camera.CFrame = CFrame.lookAt(position, position + direction.Unit)
+			end
+		end
+	elseif localPrompt then
+		localPrompt.ActionText = "Esconderse"
+		localPrompt = nil
+	end
+end)
+
+---------------------------------------------------------------------------
+-- Latido
+---------------------------------------------------------------------------
+local heartbeat = Instance.new("Sound")
+heartbeat.Name = "Heartbeat"
+heartbeat.SoundId = CREATURE.HeartbeatSoundId or ""
+heartbeat.PlaybackSpeed = 0.55
+heartbeat.Volume = 0
+heartbeat.Parent = SoundService
+
+local function thump(volume)
+	heartbeat.Volume = volume
+	heartbeat:Play()
+end
+
+---------------------------------------------------------------------------
+-- Cada frame (después de FlashlightClient, que va en Camera + 1)
+---------------------------------------------------------------------------
+local nextBeat = 0
+local beatBoost = 0
+local shownAlpha, shownChased = nil, nil -- lo último que se puso en los bordes
+
+RunService:BindToRenderStep("CreatureEffects", Enum.RenderPriority.Camera.Value + 2, function(dt)
+	local now = os.clock()
+	local inMatch = player:GetAttribute("InMatch") == true
+	local distance = player:GetAttribute("CreatureDistance") or 999
+	local chased = player:GetAttribute("Chased") == true
+
+	local intensity = 0
+	if inMatch then
+		intensity = math.clamp(1 - (distance - 6) / (NEAR_RANGE - 6), 0, 1)
+		if chased then
+			intensity = math.max(intensity, 0.6)
+		end
+	end
+
+	-- Latido: más rápido y más fuerte cuanto más cerca
+	if intensity &gt; 0.12 and now &gt;= nextBeat then
+		nextBeat = now + 1.1 - 0.7 * intensity
+		beatBoost = 0.25
+		local volume = 0.15 + 0.5 * intensity
+		thump(volume)
+		task.delay(0.17, function()
+			thump(volume * 0.7)
+		end)
+	end
+	beatBoost = math.max(0, beatBoost - dt)
+
+	-- Los bordes solo se tocan si cambian (en el lobby, casi nunca)
+	local alpha = math.clamp(intensity * 0.8 + beatBoost * intensity, 0, 0.95)
+	if alpha ~= shownAlpha or chased ~= shownChased then
+		shownAlpha, shownChased = alpha, chased
+		local color = chased and Color3.fromRGB(90, 0, 0) or Color3.new(0, 0, 0)
+		for _, frame in ipairs(edges) do
+			frame.BackgroundColor3 = color
+			frame.BackgroundTransparency = 1 - alpha
+		end
+	end
+
+	-- Muy cerca: tu linterna parpadea (FlashlightClient ya le ha puesto el brillo de este frame)
+	if inMatch and distance &lt; FLICKER_RANGE then
+		local character = player.Character
+		local head = character and character:FindFirstChild("Head")
+		local attachment = head and head:FindFirstChild("FlashlightAttachment")
+		local light = attachment and attachment:FindFirstChild("Flashlight")
+		if light and light.Enabled then
+			local nearness = 1 - distance / FLICKER_RANGE
+			if math.noise(now * 13, 4.2) &lt; -0.2 + 0.45 * nearness then
+				light.Brightness = light.Brightness * 0.08
+			else
+				light.Brightness = light.Brightness * (1 - 0.35 * nearness)
+			end
+		end
+	end
+
+	hiddenLabel.Visible = inMatch and player:GetAttribute("Hidden") == true
+end)
+
+---------------------------------------------------------------------------
+-- Susto cuando te atrapa
+---------------------------------------------------------------------------
+caughtEvent.OnClientEvent:Connect(function(creature)
+	local layer = Instance.new("ScreenGui")
+	layer.Name = "CreatureScare"
+	layer.IgnoreGuiInset = true
+	layer.ResetOnSpawn = false
+	layer.DisplayOrder = 100
+	layer.Parent = playerGui
+
+	local view = Instance.new("ViewportFrame")
+	view.Size = UDim2.fromScale(1, 1)
+	view.BackgroundColor3 = Color3.fromRGB(8, 12, 20)
+	view.Ambient = Color3.fromRGB(150, 165, 190)
+	view.LightColor = Color3.fromRGB(170, 215, 255)
+	view.Parent = layer
+
+	if typeof(creature) == "Instance" and creature:FindFirstChild("Head") then
+		local ok, copy = pcall(function()
+			return creature:Clone()
+		end)
+		local copyHead = ok and copy and copy:FindFirstChild("Head")
+		if copyHead then
+			for _, object in ipairs(copy:GetDescendants()) do
+				if object:IsA("Sound") then
+					object:Destroy() -- en la copia sobran los sonidos
+				end
+			end
+			copy.Parent = view
+			local face = copyHead.Position
+			local front = copyHead.CFrame.LookVector
+			local camera = Instance.new("Camera")
+			camera.FieldOfView = 60
+			camera.CFrame = CFrame.lookAt(face + front * 6, face)
+			camera.Parent = view
+			view.CurrentCamera = camera
+			TweenService:Create(camera, TweenInfo.new(0.2), { CFrame = CFrame.lookAt(face + front * 2.4, face) }):Play()
+		end
+	end
+
+	local flash = Instance.new("Frame")
+	flash.Size = UDim2.fromScale(1, 1)
+	flash.BackgroundColor3 = Color3.fromRGB(120, 0, 0)
+	flash.BackgroundTransparency = 0.2
+	flash.BorderSizePixel = 0
+	flash.Parent = layer
+	TweenService:Create(flash, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
+
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Position = UDim2.fromScale(0.05, 0.8)
+	label.Size = UDim2.fromScale(0.9, 0.1)
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(220, 235, 255)
+	label.Text = string.upper(CREATURE.DisplayName or "La criatura") .. " TE HA ATRAPADO"
+	label.Parent = layer
+
+	local scream = Instance.new("Sound")
+	scream.SoundId = CREATURE.AlertSoundId or ""
+	scream.PlaybackSpeed = 0.7
+	scream.Volume = 1
+	scream.Parent = layer
+	scream:Play()
+
+	Debris:AddItem(layer, 1.8)
+end)
+</ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="LocalScript">
+        <Properties>
+          <string name="Name">ShopClient</string>
+          <ProtectedString name="Source">--[[
+	ShopClient  ·  LocalScript  ·  StarterPlayer &gt; StarterPlayerScripts  ·  Fase 5
+	  · El juego va en primera persona con el ratón bloqueado y oculto. Mientras está
+	    abierta la ventana de compra del Game Pass, este script lo suelta y lo enseña para
+	    que puedas pulsar «Comprar»; al cerrarla, todo vuelve como estaba.
+	  · Pone en el cartel de la tienda el precio que te corresponde a ti (puede variar
+	    según el país).
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local player = Players.LocalPlayer
+local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
+local PASS_ID = tonumber(Config.GamePass.ExtendedBatteryId) or 0
+local mouseRemote = ReplicatedStorage:WaitForChild("ShopRemotes"):WaitForChild("PurchaseMouse")
+
+---------------------------------------------------------------------------
+-- Ratón libre mientras se compra
+---------------------------------------------------------------------------
+local gui = Instance.new("ScreenGui")
+gui.Name = "ShopMouse"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+-- Un botón invisible con Modal = true suelta el ratón mientras está visible
+local freeMouse = Instance.new("TextButton")
+freeMouse.Name = "FreeMouse"
+freeMouse.Size = UDim2.fromOffset(1, 1)
+freeMouse.BackgroundTransparency = 1
+freeMouse.Text = ""
+freeMouse.Modal = true
+freeMouse.Visible = false
+freeMouse.Parent = gui
+
+local function shopCounter()
+	local lobby = workspace:FindFirstChild("Lobby")
+	local shop = lobby and lobby:FindFirstChild("Shop")
+	local counter = shop and shop:FindFirstChild("Counter")
+	if counter and counter:IsA("BasePart") then
+		return counter
+	end
+	return nil
+end
+
+local token = 0
+local function setFree(free)
+	token = token + 1
+	freeMouse.Visible = free
+	UserInputService.MouseIconEnabled = free -- FlashlightClient lo tiene oculto en primera persona
+	if not free then
+		return
+	end
+	-- Red de seguridad por si la ventana se cierra sin avisar: se vuelve a bloquear si te
+	-- alejas del mostrador o a los 5 minutos (nunca a mitad de una compra normal)
+	local myToken = token
+	local started = os.clock()
+	task.spawn(function()
+		while token == myToken do
+			task.wait(0.5)
+			if token ~= myToken then
+				return
+			end
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local counter = shopCounter()
+			local farAway = root and counter and (root.Position - counter.Position).Magnitude &gt; 15
+			if farAway or os.clock() - started &gt; 300 then
+				setFree(false)
+				return
+			end
+		end
+	end)
+end
+
+mouseRemote.OnClientEvent:Connect(function(free)
+	setFree(free == true)
+end)
+
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(finishedPlayer)
+	if finishedPlayer == player then
+		setFree(false)
+	end
+end)
+
+---------------------------------------------------------------------------
+-- Precio del cartel para este jugador
+---------------------------------------------------------------------------
+local function productInfo()
+	local ok, info = pcall(function()
+		return MarketplaceService:GetProductInfoAsync(PASS_ID, Enum.InfoType.GamePass)
+	end)
+	if not ok then
+		ok, info = pcall(function()
+			return MarketplaceService:GetProductInfo(PASS_ID, Enum.InfoType.GamePass)
+		end)
+	end
+	if ok and type(info) == "table" then
+		return info
+	end
+	return nil
+end
+
+if PASS_ID ~= 0 then
+	local lobby = workspace:WaitForChild("Lobby", 60)
+	local shop = lobby and lobby:WaitForChild("Shop", 60)
+	local priceLabel = shop and shop:FindFirstChild("Price", true)
+	local info = priceLabel and productInfo()
+	if info and priceLabel:IsA("TextLabel") then
+		if info.IsForSale == false then
+			priceLabel.Text = "Ahora mismo no está a la venta"
+		elseif type(info.PriceInRobux) == "number" then
+			priceLabel.Text = "R$ " .. info.PriceInRobux .. "  ·  pulsa «Comprar»"
+		end
+	end
+end
+</ProtectedString>
+        </Properties>
+      </Item>
+      </Item>
+  </Item>
+</roblox>
