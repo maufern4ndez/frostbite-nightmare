@@ -1,150 +1,150 @@
 --[[
-	GameConfig  ·  ModuleScript  ·  ReplicatedStorage  ·  Fase 5
-	Todos los valores ajustables del prototipo están aquí.
-	Lo leen el servidor y los clientes: no pongas nada secreto.
+	GameConfig  ·  ModuleScript  ·  ReplicatedStorage  ·  Phase 5
+	Every tunable value of the prototype is here.
+	Both the server and the clients read it: don't put anything secret in it.
 ]]
 
 local GameConfig = {}
 
-GameConfig.Version = 4 -- los scripts comprueban que este archivo sea de su fase (la fase 5 no cambió nada aquí)
+GameConfig.Version = 4 -- scripts check that this file is from their phase (phase 5 changed nothing here)
 
 ---------------------------------------------------------------------------
--- LINTERNA Y BATERÍA
+-- FLASHLIGHT AND BATTERY
 ---------------------------------------------------------------------------
 GameConfig.Flashlight = {
-	-- Segundos de luz acumulada (solo se gastan con la linterna encendida).
-	-- Cada partida empieza con la batería llena.
-	BaseBatterySeconds = 90,        -- todos los jugadores
-	ExtendedBatterySeconds = 135,   -- quien tenga el Game Pass de batería extendida
-	DrainPerSecond = 1,             -- batería que se gasta por cada segundo encendida
+	-- Seconds of stored light (only spent with the flashlight on).
+	-- Every match starts with a full battery.
+	BaseBatterySeconds = 90,        -- all players
+	ExtendedBatterySeconds = 135,   -- whoever owns the extended battery Game Pass
+	DrainPerSecond = 1,             -- battery spent per second while on
 
-	-- Controles
-	ToggleKey = Enum.KeyCode.F,                  -- teclado
-	ToggleGamepadButton = Enum.KeyCode.ButtonY,  -- mando
-	ToggleCooldown = 0.25,                       -- segundos mínimos entre pulsaciones
+	-- Controls
+	ToggleKey = Enum.KeyCode.F,                  -- keyboard
+	ToggleGamepadButton = Enum.KeyCode.ButtonY,  -- gamepad
+	ToggleCooldown = 0.25,                       -- minimum seconds between presses
 
-	-- Aspecto de la luz (SpotLight)
+	-- Look of the light (SpotLight)
 	Brightness = 2.2,
-	Range = 50,                     -- distancia que alcanza la luz, en studs
-	Angle = 50,                     -- apertura del cono, en grados
+	Range = 50,                     -- distance the light reaches, in studs
+	Angle = 50,                     -- cone angle, in degrees
 	Color = Color3.fromRGB(255, 240, 210),
-	Shadows = true,                 -- la linterna proyecta sombras
+	Shadows = true,                 -- the flashlight casts shadows
 
-	-- Dónde nace la luz
-	LocalOffset = CFrame.new(0.35, -0.3, -0.3),    -- la tuya, respecto a tu cámara
-	RemoteOffset = CFrame.new(0.35, -0.1, -0.65),  -- la que ven los demás, respecto a tu cabeza
-	AimSendRate = 12,               -- veces por segundo que se envía hacia dónde miras
+	-- Where the light comes from
+	LocalOffset = CFrame.new(0.35, -0.3, -0.3),    -- yours, relative to your camera
+	RemoteOffset = CFrame.new(0.35, -0.1, -0.65),  -- the one others see, relative to your head
+	AimSendRate = 12,               -- times per second where you look is sent
 
-	-- Batería baja
-	LowBatteryFraction = 0.25,      -- por debajo de este porcentaje la barra se pone roja
-	FlickerBelowFraction = 0.15,    -- por debajo de este porcentaje la luz parpadea
+	-- Low battery
+	LowBatteryFraction = 0.25,      -- below this fraction the bar turns red
+	FlickerBelowFraction = 0.15,    -- below this fraction the light flickers
 
-	-- Sonido del interruptor (provisional). Puedes cambiarlo por un audio de la
-	-- Creator Store, por ejemplo: ClickSoundId = "rbxassetid://123456789",
+	-- Switch sound (placeholder). You can replace it with audio from the
+	-- Creator Store, for example: ClickSoundId = "rbxassetid://123456789",
 	ClickSoundId = "rbxasset://sounds/volume_slider.ogg",
 }
 
 ---------------------------------------------------------------------------
--- GAME PASS DE BATERÍA EXTENDIDA
+-- EXTENDED BATTERY GAME PASS
 ---------------------------------------------------------------------------
 GameConfig.GamePass = {
-	ExtendedBatteryId = 0,          -- ID del Game Pass cuando lo crees (0 = todavía no hay)
-	StudioTestExtended = false,     -- true = en Studio todos tienen batería extendida, sin comprar
+	ExtendedBatteryId = 0,          -- Game Pass ID once you create it (0 = none yet)
+	StudioTestExtended = false,     -- true = in Studio everyone has the extended battery, without buying
 }
 
 ---------------------------------------------------------------------------
--- PILAS (recargas gratis repartidas por el mapa)
+-- BATTERIES (free recharges spread around the map)
 ---------------------------------------------------------------------------
 GameConfig.BatteryPickups = {
-	Tag = "BatteryPickup",          -- etiqueta (Tag) que convierte una Part en pila
-	RechargeSeconds = 45,           -- segundos de luz que da cada pila
-	RespawnSeconds = 60,            -- segundos hasta que reaparece (0 = no reaparece)
-	HoldDuration = 0.4,             -- segundos manteniendo E (o el dedo) para recogerla
-	MaxDistance = 8,                -- distancia máxima para recogerla
-	SoundId = "rbxasset://sounds/volume_slider.ogg", -- provisional
-	SoundPlaybackSpeed = 1.5,       -- pon 1 si cambias el sonido por otro
+	Tag = "BatteryPickup",          -- tag that turns a Part into a battery
+	RechargeSeconds = 45,           -- seconds of light each battery gives
+	RespawnSeconds = 60,            -- seconds until it respawns (0 = it doesn't respawn)
+	HoldDuration = 0.4,             -- seconds holding E (or your finger) to pick it up
+	MaxDistance = 8,                -- maximum distance to pick it up
+	SoundId = "rbxasset://sounds/volume_slider.ogg", -- placeholder
+	SoundPlaybackSpeed = 1.5,       -- set to 1 if you replace the sound with another one
 }
 
 ---------------------------------------------------------------------------
--- LOBBY Y SALAS
+-- LOBBY AND ROOMS
 ---------------------------------------------------------------------------
 GameConfig.Lobby = {
-	RoomCapacity = 4,               -- jugadores por sala
-	CountdownSeconds = 20,          -- cuenta atrás desde que alguien pulsa «Estoy listo»
-	ReadyCountdownSeconds = 3,      -- si todos están listos, la partida empieza en estos segundos
-	LateJoinSeconds = 5,            -- si alguien entra tarde, quedan al menos estos segundos
+	RoomCapacity = 4,               -- players per room
+	CountdownSeconds = 20,          -- countdown from when someone presses «Estoy listo» (I'm ready)
+	ReadyCountdownSeconds = 3,      -- if everyone is ready, the match starts in this many seconds
+	LateJoinSeconds = 5,            -- if someone joins late, at least this many seconds remain
 }
 
 ---------------------------------------------------------------------------
--- PARTIDA
+-- MATCH
 ---------------------------------------------------------------------------
 GameConfig.Match = {
-	MapName = "TestBuilding",       -- modelo dentro de ServerStorage > Maps
-	TimeLimitSeconds = 600,         -- 0 = sin límite de tiempo
-	ExitOpenAtStart = false,        -- false = la salida empieza cerrada y la abren los fusibles
-	SlotOrigin = Vector3.new(2000, 0, 0), -- dónde se colocan las copias del mapa
-	SlotSpacing = 300,              -- distancia entre copias (una por cada partida a la vez)
+	MapName = "TestBuilding",       -- model inside ServerStorage > Maps
+	TimeLimitSeconds = 600,         -- 0 = no time limit
+	ExitOpenAtStart = false,        -- false = the exit starts closed and the fuses open it
+	SlotOrigin = Vector3.new(2000, 0, 0), -- where the map copies are placed
+	SlotSpacing = 300,              -- distance between copies (one per simultaneous match)
 }
 
 ---------------------------------------------------------------------------
--- FUSIBLES (abren la salida)
+-- FUSES (they open the exit)
 ---------------------------------------------------------------------------
 GameConfig.Fuses = {
-	Required = 3,                   -- fusibles que hay que colocar para abrir la salida (mínimo 1)
-	MaxCarried = 3,                 -- cuántos puede llevar cada jugador a la vez
-	HoldDuration = 0.5,             -- segundos manteniendo E (o el dedo) para recoger o colocar
-	MinSpawnDistance = 20,          -- distancia mínima entre un fusible y los puntos de aparición
-	MinSeparation = 15,             -- distancia mínima entre fusibles
-	SoundId = "rbxasset://sounds/volume_slider.ogg", -- provisional (recoger, colocar, abrir)
+	Required = 3,                   -- fuses that must be placed to open the exit (minimum 1)
+	MaxCarried = 3,                 -- how many each player can carry at once
+	HoldDuration = 0.5,             -- seconds holding E (or your finger) to pick up or place
+	MinSpawnDistance = 20,          -- minimum distance between a fuse and the spawn points
+	MinSeparation = 15,             -- minimum distance between fuses
+	SoundId = "rbxasset://sounds/volume_slider.ogg", -- placeholder (pick up, place, open)
 }
 
 ---------------------------------------------------------------------------
--- CRIATURA (patrulla el edificio y persigue)
+-- CREATURE (patrols the building and chases)
 ---------------------------------------------------------------------------
 GameConfig.Creature = {
-	Enabled = true,                 -- false = partidas sin criatura
-	DisplayName = "El Acechador",   -- nombre provisional
-	SpawnDelay = 20,                -- segundos desde que empieza la partida hasta que despierta
-	PatrolSpeed = 9,                -- paseando (los jugadores andan a 16)
-	SearchSpeed = 12,               -- buscando por donde te perdió
-	ChaseSpeed = 17,                -- persiguiendo: algo más rápida que tú
-	SightRange = 16,                -- te ve a esta distancia si vas a oscuras...
-	SightRangeLit = 40,             -- ...y a esta si llevas la linterna encendida
-	FieldOfView = 100,              -- grados que abarca su vista
-	HearRange = 7,                  -- te oye aunque no te vea (salvo si estás escondido)
-	LoseTime = 4,                   -- segundos sin verte hasta que pierde el rastro
-	SearchTime = 8,                 -- segundos que busca por donde te perdió
-	CatchDistance = 4,              -- distancia a la que te atrapa
-	DirectChaseRange = 24,          -- persiguiendo: si te ve a menos de esto y sin nada en medio, va recto
-	                                -- sin calcular camino (ahorra servidor). 0 = siempre calcula camino
-	-- Sonidos provisionales (cámbialos por audios de la Creator Store)
+	Enabled = true,                 -- false = matches without the creature
+	DisplayName = "El Acechador",   -- placeholder name
+	SpawnDelay = 20,                -- seconds from the start of the match until it wakes up
+	PatrolSpeed = 9,                -- walking (players walk at 16)
+	SearchSpeed = 12,               -- searching where it lost you
+	ChaseSpeed = 17,                -- chasing: somewhat faster than you
+	SightRange = 16,                -- it sees you at this distance if you are in the dark...
+	SightRangeLit = 40,             -- ...and at this one if your flashlight is on
+	FieldOfView = 100,              -- degrees its sight covers
+	HearRange = 7,                  -- it hears you even without seeing you (unless you are hidden)
+	LoseTime = 4,                   -- seconds without seeing you until it loses the trail
+	SearchTime = 8,                 -- seconds it searches where it lost you
+	CatchDistance = 4,              -- distance at which it catches you
+	DirectChaseRange = 24,          -- chasing: if it sees you closer than this with nothing in between, it goes straight
+	                                -- without computing a path (saves server work). 0 = always computes a path
+	-- Placeholder sounds (replace them with audio from the Creator Store)
 	FootstepsSoundId = "rbxasset://sounds/action_footsteps_plastic.mp3",
 	AlertSoundId = "rbxasset://sounds/impact_explosion_03.mp3",
 	HeartbeatSoundId = "rbxasset://sounds/action_jump_land.mp3",
 }
 
 ---------------------------------------------------------------------------
--- ESCONDITES (armarios)
+-- HIDING SPOTS (closets)
 ---------------------------------------------------------------------------
 GameConfig.Hiding = {
-	HoldDuration = 0.3,             -- segundos manteniendo E para esconderse o salir
+	HoldDuration = 0.3,             -- seconds holding E to hide or get out
 }
 
 ---------------------------------------------------------------------------
--- OSCURIDAD
+-- DARKNESS
 ---------------------------------------------------------------------------
 GameConfig.Darkness = {
-	ClockTime = 0,                         -- medianoche
-	Ambient = Color3.fromRGB(7, 7, 10),    -- luz mínima del mundo (0, 0, 0 = negro total)
-	ExposureCompensation = 0,              -- más negativo = más oscuro
-	FogEnd = 120,                          -- a partir de esta distancia todo es negro
-	-- Corrección de color: tono frío y apagado
+	ClockTime = 0,                         -- midnight
+	Ambient = Color3.fromRGB(7, 7, 10),    -- minimum world light (0, 0, 0 = pitch black)
+	ExposureCompensation = 0,              -- more negative = darker
+	FogEnd = 120,                          -- beyond this distance everything is black
+	-- Color correction: cold, muted tone
 	Contrast = 0.12,
 	Saturation = -0.35,
 	TintColor = Color3.fromRGB(220, 226, 255),
-	-- Rendimiento (sobre todo en móviles). Los valores de ahora son los de siempre.
-	PrioritizeLightingQuality = true,      -- false = Roblox puede bajar la calidad de luz para ir más fluido
-	LobbyLampShadows = true,               -- false = las farolas del lobby no proyectan sombras
+	-- Performance (especially on mobile). The current values are the usual ones.
+	PrioritizeLightingQuality = true,      -- false = Roblox may lower lighting quality to run smoother
+	LobbyLampShadows = true,               -- false = the lobby lamps cast no shadows
 }
 
 ---------------------------------------------------------------------------

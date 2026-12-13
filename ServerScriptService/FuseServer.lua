@@ -1,19 +1,19 @@
 --[[
-	FuseServer  ·  Script  ·  ServerScriptService  ·  Fase 3 (ajustado en la fase 4)
-	En cada partida aparecen fusibles por el edificio. Hay que llevarlos a la caja de
-	fusibles que hay junto a la SALIDA: al colocar el último, la salida se abre.
-	  · Recoger o colocar: mantén E (o el dedo, o X en el mando).
-	  · Si alguien cae con fusibles encima, se quedan en el suelo donde cayó.
-	  · Sitios propios (opcional), dentro del mapa:
-	      - una carpeta FuseSpawns con Parts: cada una es un sitio posible para un
-	        fusible, que se apoya en la cara de abajo de la Part;
-	      - una Part FuseBoxSpot: la caja se apoya en su cara de abajo y mira hacia su
-	        cara Front.
-	    Al empezar la partida se vuelven invisibles. Si no existen, se usan sitios del
-	    edificio de prueba.
-	Contrato con los demás scripts (atributos):
-	  · Mapa: FusesPlaced, FusesRequired y ExitOpen (MatchServer abre la puerta).
-	  · Jugador: FusesCarried y Objective (el texto que enseña ObjectiveClient).
+	FuseServer  ·  Script  ·  ServerScriptService  ·  Phase 3 (adjusted in phase 4)
+	In every match fuses appear around the building. They must be taken to the fuse
+	box next to the EXIT: when the last one is placed, the exit opens.
+	  · Pick up or place: hold E (or your finger, or X on a gamepad).
+	  · If someone goes down carrying fuses, they stay on the floor where they fell.
+	  · Custom spots (optional), inside the map:
+	      - a FuseSpawns folder with Parts: each one is a possible spot for a fuse,
+	        which rests on the Part's bottom face;
+	      - a FuseBoxSpot Part: the box rests on its bottom face and faces its
+	        Front face.
+	    They become invisible when the match starts. If they don't exist, spots of the
+	    test building are used.
+	Contract with the other scripts (attributes):
+	  · Map: FusesPlaced, FusesRequired and ExitOpen (MatchServer opens the door).
+	  · Player: FusesCarried and Objective (the text ObjectiveClient shows).
 ]]
 
 local Players = game:GetService("Players")
@@ -28,25 +28,25 @@ end
 local FUSES = Config.Fuses
 local REQUIRED = math.floor(FUSES.Required)
 
--- Sitios del edificio de prueba (respecto al origen del mapa), por si el mapa no trae los suyos.
--- Están lejos de las paredes finas para que no se puedan coger desde la sala de al lado.
+-- Test building spots (relative to the map origin), in case the map doesn't bring its own.
+-- They are away from thin walls so they can't be grabbed from the next room.
 local DEFAULT_SPOTS = {
-	Vector3.new(-26, 0, -14), Vector3.new(-8, 0, 4), Vector3.new(-20, 0, -26), -- sala oeste
-	Vector3.new(8, 0, 4), Vector3.new(24, 0, -12), Vector3.new(7, 0, -8),     -- sala este
-	Vector3.new(22, 0, 24), Vector3.new(-26, 0, 18),                           -- zona de inicio
+	Vector3.new(-26, 0, -14), Vector3.new(-8, 0, 4), Vector3.new(-20, 0, -26), -- west room
+	Vector3.new(8, 0, 4), Vector3.new(24, 0, -12), Vector3.new(7, 0, -8),     -- east room
+	Vector3.new(22, 0, 24), Vector3.new(-26, 0, 18),                           -- starting area
 }
-local DEFAULT_BOX = Vector3.new(15, 0, -27.5) -- sala este, junto a la salida
-local FLOOR_Y = 1             -- el suelo del edificio de prueba acaba en y = 1
-local PROMPT_DISTANCE = 7     -- distancia para recoger o colocar
-local SERVER_DISTANCE = 12    -- margen que acepta el servidor (no se fía del cliente)
-local STACK = 0.55            -- altura de un fusible cuando se apilan
+local DEFAULT_BOX = Vector3.new(15, 0, -27.5) -- east room, next to the exit
+local FLOOR_Y = 1             -- the test building floor ends at y = 1
+local PROMPT_DISTANCE = 7     -- distance to pick up or place
+local SERVER_DISTANCE = 12    -- margin the server accepts (it doesn't trust the client)
+local STACK = 0.55            -- height of a fuse when they are stacked
 
 local OFF = Color3.fromRGB(150, 30, 25)
 local ON = Color3.fromRGB(70, 230, 100)
 local FUSE_COLOR = Color3.fromRGB(255, 190, 70)
 
 ---------------------------------------------------------------------------
--- Canal de avisos y carpeta de partidas (los comparten MatchServer y la linterna)
+-- Message channel and matches folder (shared with MatchServer and the flashlight)
 ---------------------------------------------------------------------------
 local function getOrCreate(parent, className, name)
 	local object = parent:FindFirstChild(name)
@@ -74,10 +74,10 @@ local function getRoot(player)
 end
 
 ---------------------------------------------------------------------------
--- Estado
+-- State
 ---------------------------------------------------------------------------
-local states = {}      -- [mapa] = fusibles de esa partida
-local carriedMap = {}  -- [jugador] = mapa de la partida en la que lleva fusibles
+local states = {}      -- [map] = fuses of that match
+local carriedMap = {}  -- [player] = map of the match in which they carry fuses
 
 local function isPlaying(player, map)
 	return player:GetAttribute("InMatch") == true
@@ -114,7 +114,7 @@ local function playSound(parent, speed, volume)
 	Debris:AddItem(sound, 3)
 end
 
--- Marcadores colocados a mano (FuseSpawns, FuseBoxSpot): invisibles y sin colisiones
+-- Hand-placed markers (FuseSpawns, FuseBoxSpot): invisible and without collisions
 local function hideMarker(part)
 	part.Anchored = true
 	part.Transparency = 1
@@ -125,7 +125,7 @@ local function hideMarker(part)
 end
 
 ---------------------------------------------------------------------------
--- Objetivo en pantalla y caja de fusibles
+-- On-screen objective and fuse box
 ---------------------------------------------------------------------------
 local function updateObjectives(state)
 	local onGround = #state.folder:GetChildren()
@@ -174,14 +174,14 @@ local function refreshBox(state)
 end
 
 ---------------------------------------------------------------------------
--- Recoger y colocar
+-- Pick up and place
 ---------------------------------------------------------------------------
 local function onFuseTriggered(state, fuse, player)
 	if state.ended or fuse.Parent == nil or not isPlaying(player, state.map) then
 		return
 	end
 	if player:GetAttribute("Hidden") == true then
-		return -- desde dentro de un armario (fase 4) no se recoge nada
+		return -- nothing can be picked up from inside a closet (phase 4)
 	end
 	local root = getRoot(player)
 	if not root or (root.Position - fuse.Position).Magnitude > SERVER_DISTANCE then
@@ -211,7 +211,7 @@ local function onBoxTriggered(state, player)
 		return
 	end
 	if player:GetAttribute("Hidden") == true then
-		return -- desde dentro de un armario (fase 4) no se coloca nada
+		return -- nothing can be placed from inside a closet (phase 4)
 	end
 	local root = getRoot(player)
 	if not root or (root.Position - state.boxPart.Position).Magnitude > SERVER_DISTANCE then
@@ -232,7 +232,7 @@ local function onBoxTriggered(state, player)
 	refreshBox(state)
 
 	if state.placed >= state.required then
-		state.map:SetAttribute("ExitOpen", true) -- MatchServer abre la puerta
+		state.map:SetAttribute("ExitOpen", true) -- MatchServer opens the door
 		playSound(state.boxPart, 0.5, 1)
 		for _, other in ipairs(playersIn(state.map)) do
 			notify(other, "¡La salida está abierta!")
@@ -258,7 +258,7 @@ local function makeFuse(state, position)
 	fuse.Material = Enum.Material.SmoothPlastic
 	fuse.Parent = state.folder
 
-	local glow = Instance.new("PointLight") -- brillo tenue para encontrarlo a oscuras
+	local glow = Instance.new("PointLight") -- faint glow to find it in the dark
 	glow.Color = FUSE_COLOR
 	glow.Brightness = 0.8
 	glow.Range = 6
@@ -279,7 +279,7 @@ local function makeFuse(state, position)
 end
 
 ---------------------------------------------------------------------------
--- Dónde van los fusibles y la caja
+-- Where the fuses and the box go
 ---------------------------------------------------------------------------
 local function candidateSpots(map)
 	local spots = {}
@@ -288,7 +288,7 @@ local function candidateSpots(map)
 		for _, part in ipairs(custom:GetChildren()) do
 			if part:IsA("BasePart") then
 				hideMarker(part)
-				-- El fusible se apoya en la cara de abajo del marcador
+				-- The fuse rests on the marker's bottom face
 				table.insert(spots, (part.CFrame * CFrame.new(0, -part.Size.Y / 2 + 0.3, 0)).Position)
 			end
 		end
@@ -311,9 +311,9 @@ local function farFromAll(position, others, distance)
 	return true
 end
 
--- Elige sitios al azar: lejos de la aparición, separados entre sí y de los fusibles que ya
--- haya en el suelo (avoid). Si no hay sitios suficientes, se relaja y, como último recurso,
--- se apilan sobre sitios ya elegidos (nunca se mueven a ciegas hacia una pared).
+-- Picks random spots: far from the spawn, apart from each other and from the fuses already
+-- on the floor (avoid). If there aren't enough spots, it relaxes and, as a last resort,
+-- stacks them on already chosen spots (they are never blindly moved toward a wall).
 local function pickSpots(map, count, avoid)
 	avoid = avoid or {}
 	local spots = candidateSpots(map)
@@ -380,7 +380,7 @@ local function buildBox(state)
 		local spot = map:FindFirstChild("FuseBoxSpot")
 		if spot and spot:IsA("BasePart") then
 			hideMarker(spot)
-			-- Se apoya en la cara de abajo del marcador y su frente mira hacia la cara Front
+			-- Rests on the marker's bottom face and its front faces the Front face
 			base = spot.CFrame * CFrame.new(0, -spot.Size.Y / 2, 0) * CFrame.Angles(0, math.pi, 0)
 		else
 			base = map:GetPivot() * CFrame.new(DEFAULT_BOX + Vector3.new(0, FLOOR_Y, 0))
@@ -397,7 +397,7 @@ local function buildBox(state)
 		boxPart.Material = Enum.Material.DiamondPlate
 		boxPart.Parent = existing
 
-		-- Pilotos: uno por fusible, rojos hasta que se coloca cada uno (caben en el frente)
+		-- Indicator lights: one per fuse, red until each one is placed (they fit on the front)
 		local spacing = math.min(0.8, 2.6 / state.required)
 		local width = math.min(0.5, spacing * 0.7)
 		for i = 1, state.required do
@@ -412,7 +412,7 @@ local function buildBox(state)
 			indicator.Parent = existing
 		end
 
-		-- Texto en el frente de la caja (su cara Back, la +Z)
+		-- Text on the front of the box (its Back face, the +Z)
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = Enum.NormalId.Back
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -465,7 +465,7 @@ local function buildBox(state)
 	state.prompt = prompt
 end
 
--- Si alguien cae llevando fusibles, se quedan apilados en el suelo donde cayó
+-- If someone goes down carrying fuses, they stay stacked on the floor where they fell
 local function dropFuses(state, player, count)
 	local map = state.map
 	local position = nil
@@ -479,7 +479,7 @@ local function dropFuses(state, player, count)
 			local params = RaycastParams.new()
 			params.FilterType = Enum.RaycastFilterType.Include
 			params.FilterDescendantsInstances = { map }
-			params.RespectCanCollide = true -- solo el suelo y lo que es sólido
+			params.RespectCanCollide = true -- only the floor and what is solid
 			local hit = workspace:Raycast(root.Position + Vector3.new(0, 2, 0), Vector3.new(0, -30, 0), params)
 			if hit then
 				position = hit.Position + Vector3.new(0, 0.3, 0)
@@ -493,7 +493,7 @@ local function dropFuses(state, player, count)
 			table.insert(spots, position + Vector3.new(0, (i - 1) * STACK, 0))
 		end
 	else
-		-- No se sabe dónde cayó: vuelven a sitios libres del edificio
+		-- Unknown where they fell: they return to free spots in the building
 		local occupied = {}
 		for _, fuse in ipairs(state.folder:GetChildren()) do
 			if fuse:IsA("BasePart") then
@@ -517,17 +517,17 @@ local function dropFuses(state, player, count)
 end
 
 ---------------------------------------------------------------------------
--- Partidas
+-- Matches
 ---------------------------------------------------------------------------
 local function setupMap(map)
 	if states[map] or not map:IsA("Model") then
 		return
 	end
 	if map:GetAttribute("ExitOpen") == true then
-		return -- la salida ya empieza abierta: no hacen falta fusibles
+		return -- the exit already starts open: no fuses needed
 	end
 	if REQUIRED <= 0 then
-		map:SetAttribute("ExitOpen", true) -- 0 fusibles: salida abierta desde el principio
+		map:SetAttribute("ExitOpen", true) -- 0 fuses: exit open from the start
 		return
 	end
 
@@ -562,7 +562,7 @@ local function setupMap(map)
 		if mapState == "running" and not state.announced then
 			state.announced = true
 			updateObjectives(state)
-			task.delay(1.5, function() -- después del «Encontrad la salida» de MatchServer
+			task.delay(1.5, function() -- after MatchServer's «Encontrad la salida» (Find the exit)
 				if not state.ended then
 					for _, player in ipairs(playersIn(map)) do
 						notify(player, "Salida cerrada: llevad " .. state.required .. " fusibles a la caja junto a ella")
@@ -596,9 +596,9 @@ matchesFolder.ChildRemoved:Connect(function(map)
 end)
 
 ---------------------------------------------------------------------------
--- Jugadores
+-- Players
 ---------------------------------------------------------------------------
--- Al entrar o salir de una partida: suelta lo que llevaba y actualiza el objetivo
+-- On entering or leaving a match: drops what they carried and updates the objective
 local function onInMatchChanged(player)
 	local carried = player:GetAttribute("FusesCarried") or 0
 	local oldMap = carriedMap[player]
@@ -642,7 +642,7 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 ---------------------------------------------------------------------------
--- Avisos de montaje (salen en Output, en la ventana del servidor)
+-- Setup warnings (shown in Output, in the server window)
 ---------------------------------------------------------------------------
 if Config.Match and Config.Match.ExitOpenAtStart then
 	warn("[FuseServer] GameConfig.Match.ExitOpenAtStart está en true: la salida empieza abierta y no hay fusibles.")

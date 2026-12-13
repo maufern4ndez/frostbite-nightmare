@@ -1,21 +1,22 @@
 --[[
-	MatchServer  ·  Script  ·  ServerScriptService  ·  Fase 2
-	Salas del lobby y ciclo de cada partida:
-	  · Entras andando en la zona de color de una sala para unirte (máx. 4) y
-	    sales andando.
-	  · En el centro de la sala aparece «Estoy listo» (E, tocar, o X en el mando).
-	    Cuando alguien está listo empieza la cuenta atrás; si todos lo están, 3 s.
-	  · Al llegar a 0, el grupo entra en su propia copia del edificio.
-	  · Escapar por la salida, caer o agotar el tiempo te devuelve al lobby.
-	  · Si al pulsar Play falta el lobby o el mapa, ejecuta BuildPrototype él mismo.
-	Contrato con los demás scripts (atributos):
-	  · Jugador: InMatch (true = vivo dentro de una partida), MatchId (0 = ninguna),
-	    RoomId ("" = ninguna), Ready.
-	  · Mapa de cada partida (Workspace > Matches > Match_<id>): MatchId, ExitOpen,
-	    State ("starting" | "running" | "ended"), StartedAt y EndsAt
-	    (en tiempo de workspace:GetServerTimeNow()).
-	  · Para matar a un jugador (fase 4): Humanoid.Health = 0.
-	  · Todo lo que pertenezca a una partida va DENTRO de su mapa: se borra con él.
+	MatchServer  ·  Script  ·  ServerScriptService  ·  Phase 2
+	Lobby rooms and the cycle of each match:
+	  · Walk into a room's colored area to join (max. 4) and walk out to leave.
+	  · «Estoy listo» (I'm ready) appears in the middle of the room (E, tap, or X on a
+	    gamepad). When someone is ready the countdown starts; if everyone is, 3 s.
+	  · When it reaches 0, the group enters its own copy of the building.
+	  · Escaping through the exit, going down or running out of time sends you back to
+	    the lobby.
+	  · If the lobby or the map is missing when Play is pressed, it runs BuildPrototype
+	    itself.
+	Contract with the other scripts (attributes):
+	  · Player: InMatch (true = alive inside a match), MatchId (0 = none),
+	    RoomId ("" = none), Ready.
+	  · Map of each match (Workspace > Matches > Match_<id>): MatchId, ExitOpen,
+	    State ("starting" | "running" | "ended"), StartedAt and EndsAt
+	    (in workspace:GetServerTimeNow() time).
+	  · To kill a player (phase 4): Humanoid.Health = 0.
+	  · Everything that belongs to a match goes INSIDE its map: it is deleted with it.
 ]]
 
 local Players = game:GetService("Players")
@@ -29,8 +30,8 @@ end
 local LOBBY = Config.Lobby
 local MATCH = Config.Match
 
--- Si falta el lobby o el mapa, se construyen al arrancar con BuildPrototype (así funciona
--- aunque no lo hayas ejecutado desde la Command Bar; lo que ya existe no se toca)
+-- If the lobby or the map is missing, they are built at startup with BuildPrototype (so it works
+-- even if you didn't run it from the Command Bar; whatever already exists is left alone)
 do
 	local maps = ServerStorage:FindFirstChild("Maps")
 	local hasWorld = workspace:FindFirstChild("Lobby") ~= nil
@@ -47,11 +48,11 @@ do
 	end
 end
 
-local TICK = 0.2       -- segundos entre comprobaciones
-local LEAVE_TICKS = 4  -- comprobaciones seguidas fuera de la zona para salir (~0,8 s: saltar no te saca)
+local TICK = 0.2       -- seconds between checks
+local LEAVE_TICKS = 4  -- consecutive checks outside the area to leave (~0.8 s: jumping doesn't take you out)
 
 ---------------------------------------------------------------------------
--- Carpetas y canal de avisos (se crean solos al pulsar Play)
+-- Folders and message channel (created automatically when Play is pressed)
 ---------------------------------------------------------------------------
 local function getOrCreate(parent, className, name)
 	local object = parent:FindFirstChild(name)
@@ -63,12 +64,12 @@ local function getOrCreate(parent, className, name)
 	return object
 end
 
--- Los avisos usan el mismo canal que la linterna (lo crea el script que arranque antes)
+-- Messages use the same channel as the flashlight (created by whichever script starts first)
 local flashlightRemotes = getOrCreate(ReplicatedStorage, "Folder", "FlashlightRemotes")
 local notifyRemote = getOrCreate(flashlightRemotes, "RemoteEvent", "FlashlightNotify")
 local matchesFolder = getOrCreate(workspace, "Folder", "Matches")
 
-local lastNotify = {} -- [jugador] = momento del último aviso (para no pisar mensajes)
+local lastNotify = {} -- [player] = time of the last message (so messages don't overlap)
 
 local function notify(player, text)
 	if player.Parent == Players then
@@ -78,7 +79,7 @@ local function notify(player, text)
 end
 
 ---------------------------------------------------------------------------
--- Utilidades
+-- Utilities
 ---------------------------------------------------------------------------
 local function getRoot(player)
 	local character = player.Character
@@ -95,7 +96,7 @@ local function isAlive(player)
 	return humanoid ~= nil and humanoid.Health > 0
 end
 
--- ¿Está la posición dentro de la Part en planta, y entre minY y maxY respecto a su centro?
+-- Is the position inside the Part's footprint, and between minY and maxY relative to its center?
 local function isInside(part, position, minY, maxY)
 	local relative = part.CFrame:PointToObjectSpace(position)
 	local half = part.Size / 2
@@ -119,7 +120,7 @@ local function getLobbySpawnCFrame()
 	return CFrame.new(0, 5, 0)
 end
 
--- Avisa en Output (ventana del servidor) de los errores de montaje más comunes
+-- Warns in Output (server window) about the most common setup mistakes
 local function checkSetup()
 	local problems = {}
 	local lobby = workspace:FindFirstChild("Lobby")
@@ -157,7 +158,7 @@ local function checkSetup()
 	for _, problem in ipairs(problems) do
 		warn("[MatchServer] Revisa el montaje: " .. problem)
 	end
-	-- El FlashlightServer de la fase 2 se identifica con este atributo
+	-- The phase 2 FlashlightServer identifies itself with this attribute
 	task.delay(3, function()
 		if (flashlightRemotes:GetAttribute("FlashlightServerVersion") or 1) < 2 then
 			warn("[MatchServer] Revisa el montaje: FlashlightServer es de la fase 1; pega la versión de la fase 2")
@@ -166,19 +167,19 @@ local function checkSetup()
 end
 
 ---------------------------------------------------------------------------
--- Estado
+-- State
 ---------------------------------------------------------------------------
-local rooms = {}            -- salas del lobby
-local playerRoom = {}       -- [jugador] = sala en la que espera
-local outsideTicks = {}     -- [jugador] = comprobaciones seguidas fuera de su sala
-local lastFullWarning = {}  -- [jugador] = último aviso de "sala llena"
-local busy = {}             -- [jugador] = true desde que su sala arranca hasta que vuelve al lobby
-local matches = {}          -- [id] = partida
-local usedSlots = {}        -- huecos del mundo ocupados por copias del mapa
+local rooms = {}            -- lobby rooms
+local playerRoom = {}       -- [player] = room they are waiting in
+local outsideTicks = {}     -- [player] = consecutive checks outside their room
+local lastFullWarning = {}  -- [player] = last "room full" message
+local busy = {}             -- [player] = true from when their room starts until they return to the lobby
+local matches = {}          -- [id] = match
+local usedSlots = {}        -- world slots taken by map copies
 local nextMatchId = 0
 
 ---------------------------------------------------------------------------
--- Salas
+-- Rooms
 ---------------------------------------------------------------------------
 local function roomName(room)
 	return room.model:GetAttribute("DisplayName") or room.model.Name
@@ -228,12 +229,12 @@ local function joinRoom(room, player)
 	outsideTicks[player] = 0
 	player:SetAttribute("Ready", false)
 	player:SetAttribute("RoomId", room.model.Name)
-	-- Margen para quien llega tarde (una vez por cuenta atrás, para que nadie la alargue sin fin)
+	-- Grace time for late arrivals (once per countdown, so nobody can extend it forever)
 	if room.countdown and not room.lateJoined[player] then
 		room.lateJoined[player] = true
 		room.countdown = math.max(room.countdown, LOBBY.LateJoinSeconds)
 	end
-	if os.clock() - (lastNotify[player] or 0) > 2.5 then -- no pisar un aviso reciente
+	if os.clock() - (lastNotify[player] or 0) > 2.5 then -- don't overwrite a recent message
 		notify(player, roomName(room) .. ": pulsa «Estoy listo» en el centro cuando queráis empezar")
 	end
 	refreshRoom(room)
@@ -253,7 +254,7 @@ local function leaveRoom(player)
 	player:SetAttribute("RoomId", "")
 	player:SetAttribute("Ready", false)
 	if countReady(room) == 0 then
-		stopCountdown(room) -- nadie listo: se para la cuenta atrás
+		stopCountdown(room) -- nobody ready: the countdown stops
 	end
 	refreshRoom(room)
 end
@@ -300,7 +301,7 @@ local function setupRooms()
 				capacity = LOBBY.RoomCapacity,
 				members = {},
 				countdown = nil,
-				lateJoined = {}, -- [jugador] = true si ya recibió el margen de llegada tarde
+				lateJoined = {}, -- [player] = true if they already got the late-arrival grace time
 			}
 			model:SetAttribute("Capacity", room.capacity)
 
@@ -329,7 +330,7 @@ local function setupRooms()
 end
 
 ---------------------------------------------------------------------------
--- Partidas
+-- Matches
 ---------------------------------------------------------------------------
 local function allocateSlot()
 	local slot = 1
@@ -340,7 +341,7 @@ local function allocateSlot()
 	return slot
 end
 
--- La puerta de salida refleja el atributo ExitOpen del mapa (en la fase 3 lo abrirán los fusibles)
+-- The exit door mirrors the map's ExitOpen attribute (in phase 3 the fuses open it)
 local function applyExitState(map)
 	local door = map:FindFirstChild("ExitDoor")
 	if not door or not door:IsA("BasePart") then
@@ -349,7 +350,7 @@ local function applyExitState(map)
 	local open = map:GetAttribute("ExitOpen") == true
 	door.CanCollide = not open
 	door.CanQuery = not open
-	door.CastShadow = not open -- abierta no tapa la luz de las linternas
+	door.CastShadow = not open -- when open it doesn't block the flashlights' light
 	if open then
 		door.Transparency = 0.85
 		door.Color = Color3.fromRGB(60, 200, 90)
@@ -359,14 +360,14 @@ local function applyExitState(map)
 	end
 end
 
--- Sitios del punto de aparición del lobby, para que los que vuelven a la vez no se pisen
+-- Lobby spawn spots, so players returning at the same time don't overlap
 local RETURN_OFFSETS = {
 	Vector3.new(0, 4, 0), Vector3.new(-2.5, 4, -2.5), Vector3.new(2.5, 4, -2.5),
 	Vector3.new(-2.5, 4, 2.5), Vector3.new(2.5, 4, 2.5),
 }
 local returnCount = 0
 
--- Devuelve al lobby a un jugador vivo (escapó o se le acabó el tiempo)
+-- Sends a living player back to the lobby (escaped or ran out of time)
 local function returnToLobby(player)
 	busy[player] = nil
 	if player.Parent ~= Players then
@@ -382,7 +383,7 @@ local function returnToLobby(player)
 			player:RequestStreamAroundAsync(target.Position, 3)
 		end)
 		if player:GetAttribute("InMatch") == true then
-			return -- mientras cargaba ya entró en otra partida
+			return -- while it was loading they already entered another match
 		end
 		local character = player.Character
 		local humanoid = getHumanoid(player)
@@ -395,7 +396,7 @@ local function returnToLobby(player)
 	end)
 end
 
--- Saca a un jugador vivo de la partida (cayó o se fue)
+-- Removes a living player from the match (went down or left)
 local function removeFromMatch(match, player, status)
 	if match.ended or match.status[player] ~= "alive" then
 		return
@@ -437,13 +438,13 @@ local function endMatch(match, reason)
 
 	for player, status in pairs(match.status) do
 		if status == "alive" then
-			-- Seguía dentro: se acabó el tiempo. El resumen es su único aviso.
+			-- Was still inside: time ran out. The summary is their only message.
 			match.status[player] = "timeout"
 			returnToLobby(player)
 			notify(player, text)
 		elseif total > 1 then
-			-- Ya recibió su aviso («Has escapado» / «Has caído»): el resumen llega un poco
-			-- después para no taparlo, y solo si no está ya en otra partida
+			-- Already got their message («Has escapado» / «Has caído»): the summary arrives a bit
+			-- later so it doesn't cover it, and only if they aren't already in another match
 			task.delay(2.5, function()
 				local current = player:GetAttribute("MatchId")
 				if current == 0 or current == match.id then
@@ -456,7 +457,7 @@ local function endMatch(match, reason)
 	for _, connection in ipairs(match.connections) do
 		connection:Disconnect()
 	end
-	-- Se espera a que reaparezcan los que cayeron antes de borrar el mapa
+	-- Waits for those who went down to respawn before deleting the map
 	task.delay(Players.RespawnTime + 1, function()
 		match.map:Destroy()
 		usedSlots[match.slot] = nil
@@ -512,8 +513,8 @@ local function startMatch(members, context)
 		id = id,
 		slot = slot,
 		map = map,
-		status = {},       -- [jugador] = "alive" | "escaped" | "dead" | "left" | "timeout"
-		characters = {},   -- [jugador] = personaje con el que entró
+		status = {},       -- [player] = "alive" | "escaped" | "dead" | "left" | "timeout"
+		characters = {},   -- [player] = character they entered with
 		connections = {},
 		startTime = os.clock(),
 		running = false,
@@ -539,7 +540,7 @@ local function startMatch(members, context)
 		return base + Vector3.new(0, 3, 0)
 	end
 
-	-- Con StreamingEnabled, cada cliente carga la zona antes de entrar (todos a la vez, máx. ~5 s)
+	-- With StreamingEnabled, each client loads the area before entering (all at once, max. ~5 s)
 	local pending = #members
 	for index, member in ipairs(members) do
 		task.spawn(function()
@@ -554,7 +555,7 @@ local function startMatch(members, context)
 		task.wait(0.1)
 	end
 
-	-- Comprueba otra vez a cada uno: pudo irse o caer mientras se cargaba
+	-- Checks each one again: they may have left or gone down while it was loading
 	local placed = 0
 	for index, member in ipairs(members) do
 		local character = member.Character
@@ -596,7 +597,7 @@ local function startMatch(members, context)
 	end
 end
 
--- Arranca una partida sin que un error deje a nadie bloqueado
+-- Starts a match without an error leaving anyone stuck
 local function launch(members)
 	local context = {}
 	local ok, err = pcall(startMatch, members, context)
@@ -616,7 +617,7 @@ local function launch(members)
 	end
 end
 
--- Red de seguridad: detecta salidas o muertes que no avisaron con Humanoid.Died
+-- Safety net: detects departures or deaths that didn't fire Humanoid.Died
 local function validateMembers(match)
 	for player, status in pairs(match.status) do
 		if status == "alive" then
@@ -631,7 +632,7 @@ local function validateMembers(match)
 end
 
 ---------------------------------------------------------------------------
--- Jugadores
+-- Players
 ---------------------------------------------------------------------------
 local function onPlayerAdded(player)
 	player:SetAttribute("InMatch", false)
@@ -660,7 +661,7 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 ---------------------------------------------------------------------------
--- Bucle principal
+-- Main loop
 ---------------------------------------------------------------------------
 local function findZoneRoom(player)
 	local root = getRoot(player)
@@ -676,7 +677,7 @@ local function findZoneRoom(player)
 end
 
 local function updateRooms(dt)
-	-- 1) Quién está dentro de qué zona
+	-- 1) Who is inside which area
 	for _, player in ipairs(Players:GetPlayers()) do
 		if not busy[player] then
 			local zoneRoom = findZoneRoom(player)
@@ -706,7 +707,7 @@ local function updateRooms(dt)
 		end
 	end
 
-	-- 2) Cuentas atrás
+	-- 2) Countdowns
 	for _, room in ipairs(rooms) do
 		if room.countdown then
 			if countReady(room) == 0 then

@@ -96,7 +96,7 @@ matches.ChildAdded:Connect(populate)
 for _,map in ipairs(matches:GetChildren()) do populate(map) end
 local state={}
 Players.PlayerRemoving:Connect(function(player) state[player]=nil end)
--- Un solo RaycastParams para todos los rayos (antes se creaba uno en cada comprobación)
+-- A single RaycastParams for all rays (previously one was created on every check)
 local params=RaycastParams.new()
 params.FilterType=Enum.RaycastFilterType.Exclude
 local function inspect(player,map)
@@ -133,7 +133,7 @@ local function inspect(player,map)
 		end
 	end
 end
--- Protegido con pcall: un error en una vuelta ya no apaga al Musguero para el resto del servidor
+-- Protected with pcall: an error in one iteration no longer shuts down the Musguero for the rest of the server
 local function tick()
 	local active={}
 	for _,map in ipairs(matches:GetChildren()) do

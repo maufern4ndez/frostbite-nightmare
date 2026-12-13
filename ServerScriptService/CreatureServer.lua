@@ -1,55 +1,58 @@
 --[[
-	CreatureServer  ·  Script  ·  ServerScriptService  ·  Fase 6 (IA de la criatura)
-	El Acechador (nombre provisional): en cada partida despierta al rato y recorre el
-	edificio. Ya no reacciona al instante: primero sospecha, luego investiga y, si te
-	confirma, te persigue. Si te pierde, te busca.
+	CreatureServer  ·  Script  ·  ServerScriptService  ·  Phase 6 (creature AI)
+	The Stalker («El Acechador», placeholder name): in every match it wakes up after a
+	while and roams the building. It no longer reacts instantly: first it gets suspicious,
+	then it investigates and, once it confirms you, it chases you. If it loses you, it
+	searches for you.
 
-	Cómo piensa (estados):
-	  · patrol       pasea entre puntos y elige adónde ir con un «director» (abajo).
-	                 Se para, mira a los lados y escucha.
-	  · investigate  algo le ha llamado la atención: un ruido o una figura entrevista. Gira
-	                 la cabeza hacia ahí y va a mirar (cuanto más lejos fue, menos atina).
-	                 A veces va en silencio, con los ojos apagados: acecha.
-	  · chase        te ha confirmado: grita, arranca algo más lento y luego corre. Si
-	                 dejas de estar a la vista, va adonde calcula que has ido.
-	  · search       te ha perdido: va adonde cree que huiste, revisa armarios cercanos y
-	                 husmea en círculos cada vez más amplios. A veces se va... y vuelve.
-	  · closet       te vio meterte en un armario: va a abrirlo.
-	  · retreat      tras atrapar a alguien o tras una persecución larga se aleja un rato
-	                 (un respiro antes de la siguiente).
-	  · cooldown     el momento del susto.
+	How it thinks (states):
+	  · patrol       walks between points and picks where to go with a «director» (below).
+	                 It stops, looks around and listens.
+	  · investigate  something caught its attention: a noise or a glimpsed figure. It turns
+	                 its head that way and goes to look (the farther away, the less accurate).
+	                 Sometimes it goes silently, with its eyes dimmed: stalking.
+	  · chase        it has confirmed you: it screams, starts a bit slower and then runs. If
+	                 you leave its sight, it heads to where it predicts you went.
+	  · search       it has lost you: it goes where it thinks you fled, checks nearby closets
+	                 and sniffs around in widening circles. Sometimes it leaves... and comes back.
+	  · closet       it saw you get into a closet: it goes to open it.
+	  · retreat      after catching someone or after a long chase it backs off for a while
+	                 (a breather before the next one).
+	  · cooldown     the jumpscare moment.
 
-	Sentidos:
-	  · Vista: dentro de su campo de visión y sin nada en medio te va «notando» poco a
-	    poco (más rápido de cerca, con la linterna encendida o si te mueves). Si le
-	    apuntas con la linterna, te ve al momento.
-	  · Oído: a menos de HearRange te oye siempre (salvo dentro de un armario). Si andas,
-	    te oye desde más lejos (MoveHearRange, menos a través de paredes); quieto, no.
-	  · Ruidos: encender o apagar la linterna, recoger pilas o fusibles, colocar fusibles,
-	    entrar o salir de un armario y abrirse la salida hacen ruido. Otros scripts pueden
-	    hacer ruido con el BindableEvent ServerStorage > CreatureNoise:
-	        CreatureNoise:Fire(posición, radio, mapa)   -- mapa opcional
-	Director: si pasa mucho rato sin encuentros, se acerca a la zona de los jugadores y a
-	veces se le oye a lo lejos; si acaba de haber mucha tensión, se aparta un rato.
+	Senses:
+	  · Sight: inside its field of view with nothing in between it «notices» you little by
+	    little (faster up close, with the flashlight on or if you move). If you point the
+	    flashlight at it, it sees you instantly.
+	  · Hearing: closer than HearRange it always hears you (except inside a closet). If you
+	    walk, it hears you from farther away (MoveHearRange, less through walls); standing
+	    still, it doesn't.
+	  · Noises: toggling the flashlight, picking up batteries or fuses, placing fuses,
+	    entering or leaving a closet and the exit opening all make noise. Other scripts can
+	    make noise with the BindableEvent ServerStorage > CreatureNoise:
+	        CreatureNoise:Fire(position, radius, map)   -- map is optional
+	Director: if a long time passes without encounters, it moves toward the players' area
+	and is sometimes heard in the distance; right after a lot of tension, it backs off.
 
-	Armarios: mantén E para esconderte y otra vez para salir. Si te ve entrar, te saca.
-	Sitios propios (opcional), dentro del mapa:
-	  - carpeta PatrolPoints: Parts por las que pasea;
-	  - Part CreatureSpawn: donde despierta;
-	  - carpeta HidingSpots: cada Part es un armario, que se apoya en su cara de abajo y
-	    abre hacia su cara Front.
-	Al empezar la partida se vuelven invisibles. Si no existen, se usan sitios del edificio
-	de prueba.
+	Closets: hold E to hide and again to get out. If it sees you get in, it pulls you out.
+	Custom spots (optional), inside the map:
+	  - PatrolPoints folder: Parts it walks between;
+	  - CreatureSpawn Part: where it wakes up;
+	  - HidingSpots folder: each Part is a closet, resting on its bottom face and opening
+	    toward its Front face.
+	They become invisible when the match starts. If they don't exist, spots of the test
+	building are used.
 
-	Ajustes: GameConfig.Creature (los de siempre) y, opcional, GameConfig.Creature.AI (ver
-	los valores por defecto en AI_DEFAULTS, abajo). Sin ese bloque funciona igual.
+	Settings: GameConfig.Creature (the usual ones) and, optionally, GameConfig.Creature.AI
+	(see the defaults in AI_DEFAULTS, below). Without that block it works the same.
 
-	Contrato con los demás scripts (no cambia):
-	  · Atributos del jugador: CreatureDistance (studs hasta la criatura), Chased (te
-	    persigue) y Hidden (escondido). Los usan CreatureClient y FuseServer.
-	  · Al atrapar: CreatureRemotes.CreatureCaught:FireClient(jugador, modeloDeLaCriatura)
-	    (el susto usa su «Head» y sus ojos de Neon) y, 0,6 s después, Humanoid.Health = 0:
-	    MatchServer saca al jugador de la partida y FuseServer suelta sus fusibles.
+	Contract with the other scripts (unchanged):
+	  · Player attributes: CreatureDistance (studs to the creature), Chased (it is chasing
+	    you) and Hidden (hidden). Used by CreatureClient and FuseServer.
+	  · On catch: CreatureRemotes.CreatureCaught:FireClient(player, creatureModel)
+	    (the jumpscare uses its «Head» and its Neon eyes) and, 0.6 s later,
+	    Humanoid.Health = 0: MatchServer removes the player from the match and FuseServer
+	    drops their fuses.
 ]]
 
 local Players = game:GetService("Players")
@@ -65,28 +68,28 @@ end
 local CREATURE = Config.Creature
 local HIDING = Config.Hiding
 
--- Ajustes de la IA. Se pueden cambiar en GameConfig.Creature.AI = { Clave = valor, ... }
+-- AI settings. They can be changed in GameConfig.Creature.AI = { Key = value, ... }
 local AI_DEFAULTS = {
-	DetectTime = 0.6,          -- segundos viéndote de cerca hasta confirmarte (de lejos, hasta ~3 veces más)
-	AwarenessDecay = 0.3,      -- lo que se le olvida por segundo si deja de percibirte
-	SuspiciousAt = 0.35,       -- a partir de aquí (0 a 1) va a investigar
-	MoveHearRange = 18,        -- te oye andar desde aquí (quieto no hace ruido)
-	WallMuffle = 0.6,          -- a través de paredes oye a esta fracción de la distancia
-	HearRate = 0.9,            -- sospecha que gana por segundo oyéndote andar (oír solo nunca confirma)
-	ChaseWindup = 1.2,         -- segundos al empezar una persecución en que va algo más lenta
-	WindupSlowdown = 3,        -- cuánto más lenta en ese arranque
-	ChasePredict = 1,          -- persiguiendo sin verte: segundos que adelanta tu movimiento
-	SearchPredict = 2,         -- al perderte: segundos que adelanta tu huida
-	StalkChance = 0.5,         -- probabilidad de investigar en silencio, con los ojos apagados
-	CatchHiddenIfSeen = true,  -- si te ve meterte en un armario, te saca de él
-	SeenHideWindow = 1,        -- «te ha visto entrar» = te vio hace menos de esto al esconderte
-	ClosetCheckRadius = 22,    -- buscando, revisa armarios a esta distancia de donde te perdió
-	DoubleBackChance = 0.35,   -- al acabar de buscar: probabilidad de fingir que se va y volver
-	CalmTime = 45,             -- segundos sin encuentros hasta que se acerca a los jugadores
-	RetreatTime = 10,          -- segundos que se aparta tras atrapar a alguien
-	LongChaseTime = 20,        -- una persecución más larga que esto puede acabar en retirada
-	NoiseLifetime = 4,         -- segundos que un ruido sigue «en el aire»
-	PathBudgetPerSecond = 10,  -- caminos calculados por segundo entre TODAS las criaturas del servidor
+	DetectTime = 0.6,          -- seconds seeing you up close until it confirms you (from far away, up to ~3x longer)
+	AwarenessDecay = 0.3,      -- how much it forgets per second once it stops perceiving you
+	SuspiciousAt = 0.35,       -- from this level on (0 to 1) it goes to investigate
+	MoveHearRange = 18,        -- it hears you walking from here (standing still makes no noise)
+	WallMuffle = 0.6,          -- through walls it hears at this fraction of the distance
+	HearRate = 0.9,            -- suspicion gained per second hearing you walk (hearing alone never confirms)
+	ChaseWindup = 1.2,         -- seconds at the start of a chase during which it is somewhat slower
+	WindupSlowdown = 3,        -- how much slower during that start
+	ChasePredict = 1,          -- chasing without seeing you: seconds of your movement it predicts ahead
+	SearchPredict = 2,         -- after losing you: seconds of your escape it predicts ahead
+	StalkChance = 0.5,         -- chance of investigating silently, with its eyes dimmed
+	CatchHiddenIfSeen = true,  -- if it sees you get into a closet, it pulls you out of it
+	SeenHideWindow = 1,        -- «it saw you get in» = it saw you less than this long before you hid
+	ClosetCheckRadius = 22,    -- while searching, it checks closets within this distance of where it lost you
+	DoubleBackChance = 0.35,   -- when the search ends: chance of pretending to leave and coming back
+	CalmTime = 45,             -- seconds without encounters until it moves toward the players
+	RetreatTime = 10,          -- seconds it backs off after catching someone
+	LongChaseTime = 20,        -- a chase longer than this may end in a retreat
+	NoiseLifetime = 4,         -- seconds a noise stays «in the air»
+	PathBudgetPerSecond = 10,  -- paths computed per second across ALL creatures on the server
 }
 local AI = {}
 do
@@ -100,35 +103,35 @@ do
 	end
 end
 
-local FLOOR_Y = 1   -- el suelo del edificio de prueba acaba en y = 1
-local TICK = 0.1    -- segundos entre decisiones de la criatura
-local TURN_SPEED = math.rad(260) -- grados por segundo al girar parada
--- AgentCanJump = true: no salta, pero flota a 3 studs del suelo y pasa por encima de escalones bajos
+local FLOOR_Y = 1   -- the test building floor ends at y = 1
+local TICK = 0.1    -- seconds between creature decisions
+local TURN_SPEED = math.rad(260) -- degrees per second when turning in place
+-- AgentCanJump = true: it doesn't jump, but it hovers 3 studs above the floor and steps over low ledges
 local AGENT = { AgentRadius = 2, AgentHeight = 7, AgentCanJump = true, AgentCanClimb = false, WaypointSpacing = 4 }
--- Persiguiendo, si te tiene cerca y a la vista va recto sin calcular camino (0 = siempre lo calcula)
+-- While chasing, if it has you close and in sight it goes straight without computing a path (0 = always computes it)
 local DIRECT_CHASE_RANGE = CREATURE.DirectChaseRange or 24
 
--- Ruidos (radio en studs)
+-- Noises (radius in studs)
 local NOISE = {
-	Flashlight = 12,   -- clic de la linterna
-	Battery = 20,      -- recoger una pila
-	FusePickup = 28,   -- recoger un fusible
-	FusePlace = 50,    -- colocar fusibles en la caja
-	Closet = 14,       -- puerta del armario
-	ExitOpen = 160,    -- se abre la salida: lo oye en todo el edificio
+	Flashlight = 12,   -- flashlight click
+	Battery = 20,      -- picking up a battery
+	FusePickup = 28,   -- picking up a fuse
+	FusePlace = 50,    -- placing fuses in the box
+	Closet = 14,       -- closet door
+	ExitOpen = 160,    -- the exit opens: heard across the whole building
 }
 
--- Sitios del edificio de prueba (respecto al origen del mapa), por si el mapa no trae los suyos
+-- Test building spots (relative to the map origin), in case the map doesn't bring its own
 local DEFAULT_PATROL = {
-	Vector3.new(0, 0, 20), Vector3.new(20, 0, 22), Vector3.new(-20, 0, 16),                           -- zona de inicio
-	Vector3.new(-14, 0, 3), Vector3.new(-22, 0, -14), Vector3.new(-20, 0, -24), Vector3.new(-5, 0, -12), -- sala oeste
-	Vector3.new(8, 0, -15), Vector3.new(22, 0, -10), Vector3.new(20, 0, -22), Vector3.new(8, 0, 2),     -- sala este
+	Vector3.new(0, 0, 20), Vector3.new(20, 0, 22), Vector3.new(-20, 0, 16),                           -- starting area
+	Vector3.new(-14, 0, 3), Vector3.new(-22, 0, -14), Vector3.new(-20, 0, -24), Vector3.new(-5, 0, -12), -- west room
+	Vector3.new(8, 0, -15), Vector3.new(22, 0, -10), Vector3.new(20, 0, -22), Vector3.new(8, 0, 2),     -- east room
 }
 local DEFAULT_CLOSETS = {
-	{ position = Vector3.new(-26.9, 0, 0), facing = Vector3.new(1, 0, 0) },   -- sala oeste, pared oeste
-	{ position = Vector3.new(-14, 0, -26.9), facing = Vector3.new(0, 0, 1) }, -- sala oeste, pared norte
-	{ position = Vector3.new(26.9, 0, -20), facing = Vector3.new(-1, 0, 0) }, -- sala este, pared este
-	{ position = Vector3.new(26.9, 0, 16), facing = Vector3.new(-1, 0, 0) },  -- sala sur (la del inicio), pared este
+	{ position = Vector3.new(-26.9, 0, 0), facing = Vector3.new(1, 0, 0) },   -- west room, west wall
+	{ position = Vector3.new(-14, 0, -26.9), facing = Vector3.new(0, 0, 1) }, -- west room, north wall
+	{ position = Vector3.new(26.9, 0, -20), facing = Vector3.new(-1, 0, 0) }, -- east room, east wall
+	{ position = Vector3.new(26.9, 0, 16), facing = Vector3.new(-1, 0, 0) },  -- south room (the starting one), east wall
 }
 
 local WOOD = Color3.fromRGB(78, 54, 40)
@@ -136,10 +139,10 @@ local SLAT = Color3.fromRGB(96, 68, 50)
 local SKIN = Color3.fromRGB(205, 214, 224)
 local CLOTH = Color3.fromRGB(18, 20, 28)
 local EYES = Color3.fromRGB(120, 220, 255)
-local EYES_DIM = Color3.fromRGB(14, 26, 32) -- acechando: casi no se le ven los ojos
+local EYES_DIM = Color3.fromRGB(14, 26, 32) -- stalking: its eyes can barely be seen
 
 ---------------------------------------------------------------------------
--- Canales compartidos y carpeta de partidas
+-- Shared channels and matches folder
 ---------------------------------------------------------------------------
 local function getOrCreate(parent, className, name)
 	local object = parent:FindFirstChild(name)
@@ -155,7 +158,7 @@ local flashlightRemotes = getOrCreate(ReplicatedStorage, "Folder", "FlashlightRe
 local notifyRemote = getOrCreate(flashlightRemotes, "RemoteEvent", "FlashlightNotify")
 local creatureRemotes = getOrCreate(ReplicatedStorage, "Folder", "CreatureRemotes")
 local caughtEvent = getOrCreate(creatureRemotes, "RemoteEvent", "CreatureCaught")
-local noiseEvent = getOrCreate(ServerStorage, "BindableEvent", "CreatureNoise") -- solo servidor
+local noiseEvent = getOrCreate(ServerStorage, "BindableEvent", "CreatureNoise") -- server only
 local matchesFolder = getOrCreate(workspace, "Folder", "Matches")
 
 local function notify(player, text)
@@ -165,7 +168,7 @@ local function notify(player, text)
 end
 
 ---------------------------------------------------------------------------
--- Utilidades
+-- Utilities
 ---------------------------------------------------------------------------
 local function getRoot(player)
 	local character = player.Character
@@ -201,12 +204,12 @@ local function flat(v)
 	return Vector3.new(v.X, 0, v.Z)
 end
 
--- Ángulo (en el plano) hacia el que mira una dirección, para CFrame.Angles(0, ángulo, 0)
+-- Angle (on the plane) a direction faces, for CFrame.Angles(0, angle, 0)
 local function yawOf(direction)
 	return math.atan2(-direction.X, -direction.Z)
 end
 
--- Marcadores colocados a mano: invisibles y sin colisiones
+-- Hand-placed markers: invisible and without collisions
 local function hideMarker(part)
 	part.Anchored = true
 	part.Transparency = 1
@@ -216,8 +219,8 @@ local function hideMarker(part)
 	part.CastShadow = false
 end
 
--- Lo que los rayos de la criatura ignoran: ella misma y los personajes.
--- Cada criatura reutiliza sus parámetros y la lista se renueva una vez por decisión.
+-- What the creature's rays ignore: itself and the characters.
+-- Each creature reuses its params and the list is refreshed once per decision.
 local function newQueryParams()
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -244,12 +247,12 @@ local function worldParams(c)
 end
 
 ---------------------------------------------------------------------------
--- Estado
+-- State
 ---------------------------------------------------------------------------
-local maps = {}        -- [mapa] = { map, closets, creature, ended, scheduled, noises, lastFusePos }
-local hiddenIn = {}    -- [jugador] = armario donde está escondido
-local doomed = {}      -- [jugador] = true si ya lo ha atrapado (no puede esconderse antes de caer)
-local lastWarned = {}  -- [jugador] = último aviso de «te ha visto»
+local maps = {}        -- [map] = { map, closets, creature, ended, scheduled, noises, lastFusePos }
+local hiddenIn = {}    -- [player] = closet where they are hiding
+local doomed = {}      -- [player] = true if it already caught them (they can't hide before going down)
+local lastWarned = {}  -- [player] = last «it has seen you» warning
 local rng = Random.new()
 
 local function weakTable()
@@ -257,8 +260,8 @@ local function weakTable()
 end
 
 ---------------------------------------------------------------------------
--- Ruidos: se apuntan en su partida y la criatura los atiende en su siguiente decisión
--- (aquí no se lanza ningún rayo: apuntar un ruido no cuesta casi nada).
+-- Noises: they are logged in their match and the creature handles them on its next decision
+-- (no ray is cast here: logging a noise costs almost nothing).
 ---------------------------------------------------------------------------
 local function mapOfPlayer(player)
 	local id = player:GetAttribute("MatchId")
@@ -297,7 +300,7 @@ local function playerNoise(player, radius, kind)
 	return nil
 end
 
--- Para otros scripts: ServerStorage.CreatureNoise:Fire(posición, radio, mapa)
+-- For other scripts: ServerStorage.CreatureNoise:Fire(position, radius, map)
 noiseEvent.Event:Connect(function(position, radius, map)
 	if typeof(position) ~= "Vector3" then
 		return
@@ -307,7 +310,7 @@ noiseEvent.Event:Connect(function(position, radius, map)
 		addNoise(map, position, radius, "custom")
 		return
 	end
-	-- Sin mapa: va a la partida cuya criatura esté más cerca (las copias del mapa están muy separadas)
+	-- Without a map: it goes to the match whose creature is closest (map copies are far apart)
 	local best, bestDistance = nil, 250
 	for candidate, info in pairs(maps) do
 		local c = info.creature
@@ -324,7 +327,7 @@ noiseEvent.Event:Connect(function(position, radius, map)
 end)
 
 ---------------------------------------------------------------------------
--- Armarios
+-- Closets
 ---------------------------------------------------------------------------
 local function release(player, moveOut)
 	local closet = hiddenIn[player]
@@ -373,15 +376,15 @@ local function onClosetTriggered(closet, player)
 		return
 	end
 	if (root.Position - closet.promptPart.Position).Magnitude > 10 then
-		return -- el servidor comprueba la distancia
+		return -- the server checks the distance
 	end
 	closet.occupant = player
 	hiddenIn[player] = closet
 	character:PivotTo(closet.hideCFrame)
 	root.Anchored = true
-	player:SetAttribute("Hidden", true) -- después de moverlo, para que el cliente ya lo vea dentro
+	player:SetAttribute("Hidden", true) -- after moving them, so the client already sees them inside
 
-	-- ¿Le ha visto meterse? Entonces sabe dónde está
+	-- Did it see them get in? Then it knows where they are
 	local info = maps[closet.map]
 	local c = info and info.creature
 	if c then
@@ -395,7 +398,7 @@ local function onClosetTriggered(closet, player)
 	addNoise(closet.map, closet.promptPart.Position, NOISE.Closet, "closet")
 end
 
--- base: CFrame en el suelo; la puerta mira hacia su LookVector (cara Front)
+-- base: CFrame on the floor; the door faces its LookVector (Front face)
 local function buildCloset(info, folder, base)
 	local model = Instance.new("Model")
 	model.Name = "Armario"
@@ -414,11 +417,11 @@ local function buildCloset(info, folder, base)
 	panel("Left", Vector3.new(0.3, 7, 3), CFrame.new(-2.15, 3.5, 0), WOOD)
 	panel("Right", Vector3.new(0.3, 7, 3), CFrame.new(2.15, 3.5, 0), WOOD)
 	panel("Top", Vector3.new(4.6, 0.3, 3), CFrame.new(0, 7.15, 0), WOOD)
-	-- Puerta de lamas: desde dentro se ve un poco entre ellas
+	-- Slatted door: from inside you can see a little between the slats
 	for i = 1, 4 do
 		panel("Slat" .. i, Vector3.new(4, 1.45, 0.2), CFrame.new(0, 0.9 + (i - 1) * 1.65, -1.4), SLAT)
 	end
-	-- Tapa invisible: nadie puede subirse encima del armario
+	-- Invisible cap: nobody can climb on top of the closet
 	local cap = panel("Cap", Vector3.new(4.6, 7, 3), CFrame.new(0, 10.8, 0), WOOD)
 	cap.Transparency = 1
 	cap.CanQuery = false
@@ -433,7 +436,7 @@ local function buildCloset(info, folder, base)
 	promptPart.Parent = model
 
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "ClosetPrompt" -- CreatureClient le cambia el texto a «Salir» a quien está dentro
+	prompt.Name = "ClosetPrompt" -- CreatureClient changes the text to «Salir» (Get out) for whoever is inside
 	prompt.ActionText = "Esconderse"
 	prompt.ObjectText = "Armario"
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
@@ -448,9 +451,9 @@ local function buildCloset(info, folder, base)
 		prompt = prompt,
 		promptPart = promptPart,
 		occupant = nil,
-		hideCFrame = base * CFrame.new(0, 3, 0.25),  -- dentro, mirando hacia la puerta
-		exitCFrame = base * CFrame.new(0, 3, -3.2),  -- delante de la puerta
-		front = (base * CFrame.new(0, 0, -3.4)).Position, -- en el suelo, donde se pone la criatura para abrirlo
+		hideCFrame = base * CFrame.new(0, 3, 0.25),  -- inside, facing the door
+		exitCFrame = base * CFrame.new(0, 3, -3.2),  -- in front of the door
+		front = (base * CFrame.new(0, 0, -3.4)).Position, -- on the floor, where the creature stands to open it
 	}
 	prompt.Triggered:Connect(function(player)
 		onClosetTriggered(closet, player)
@@ -488,7 +491,7 @@ local function buildClosets(info)
 end
 
 ---------------------------------------------------------------------------
--- La criatura (modelo)
+-- The creature (model)
 ---------------------------------------------------------------------------
 local function buildCreature(position)
 	local model = Instance.new("Model")
@@ -502,7 +505,7 @@ local function buildCreature(position)
 	root.Parent = model
 	model.PrimaryPart = root
 
-	-- Piezas visibles soldadas al tronco (sin colisiones: solo choca el tronco)
+	-- Visible parts welded to the torso (no collisions: only the torso collides)
 	local function limb(name, size, offset, color, material)
 		local part = Instance.new("Part")
 		part.Name = name
@@ -535,7 +538,7 @@ local function buildCreature(position)
 		table.insert(eyes, limb("Eye", Vector3.new(0.28, 0.14, 0.1),
 			headOffset * CFrame.new(side * 0.3, 0.15, -0.66), EYES, Enum.Material.Neon))
 	end
-	local glow = Instance.new("PointLight") -- un brillo frío: a veces se le ve venir
+	local glow = Instance.new("PointLight") -- a cold glow: sometimes you can see it coming
 	glow.Color = EYES
 	glow.Brightness = 0.5
 	glow.Range = 8
@@ -580,7 +583,7 @@ local function buildCreature(position)
 	alert.RollOffMaxDistance = 90
 	alert.Parent = root
 
-	-- Gruñido grave (mismo audio, más lento): investigando, husmeando o a lo lejos
+	-- Low growl (same audio, slower): investigating, sniffing or far away
 	local growl = Instance.new("Sound")
 	growl.Name = "Growl"
 	growl.SoundId = CREATURE.GrowlSoundId or CREATURE.AlertSoundId
@@ -636,7 +639,7 @@ local function nearestTo(point, positions)
 end
 
 local function farthestFromPlayers(map, points)
-	local positions = playerPositions(map) -- se leen una vez, no una por cada punto
+	local positions = playerPositions(map) -- read once, not once per point
 	local best, bestScore = points[1], -1
 	for _, point in ipairs(points) do
 		local nearest = nearestTo(point, positions)
@@ -648,10 +651,10 @@ local function farthestFromPlayers(map, points)
 end
 
 ---------------------------------------------------------------------------
--- Movimiento (PathfindingService)
+-- Movement (PathfindingService)
 ---------------------------------------------------------------------------
--- Presupuesto compartido: con muchas partidas a la vez, nunca se calculan más de
--- PathBudgetPerSecond caminos por segundo en todo el servidor.
+-- Shared budget: with many matches at once, never more than
+-- PathBudgetPerSecond paths per second are computed on the whole server.
 local PATH_BUDGET = math.max(1, AI.PathBudgetPerSecond)
 local pathTokens = PATH_BUDGET
 local pathTokensAt = os.clock()
@@ -689,9 +692,9 @@ local function advanceWaypoint(c)
 	end
 end
 
--- Calcula un camino hasta goal (como mucho cada repathEvery segundos si el destino no cambia).
--- Devuelve "same" (ya iba ahí), "ok", "fail" (sin camino: prueba en línea recta) o
--- "busy" (no queda presupuesto: lo vuelve a intentar enseguida).
+-- Computes a path to goal (at most every repathEvery seconds if the destination doesn't change).
+-- Returns "same" (already heading there), "ok", "fail" (no path: tries in a straight line) or
+-- "busy" (no budget left: it tries again right away).
 local function goTo(c, goal, repathEvery)
 	local now = os.clock()
 	if c.pathGoal and flatDistance(c.pathGoal, goal) < 3 and now - c.pathTime < repathEvery then
@@ -714,13 +717,13 @@ local function goTo(c, goal, repathEvery)
 		c.waypointIndex = 1
 		c.lastProgressPos = c.root.Position
 		c.lastProgressTime = os.clock()
-		c.desiredYaw = nil -- al andar, el Humanoid ya mira hacia donde va
+		c.desiredYaw = nil -- while walking, the Humanoid already faces where it goes
 		advanceWaypoint(c)
 		return "ok"
 	end
 	c.waypoints = nil
-	c.retryAt = os.clock() + 0.5 -- no lo vuelve a intentar enseguida
-	c.humanoid:MoveTo(goal) -- sin camino: lo intenta en línea recta
+	c.retryAt = os.clock() + 0.5 -- don't retry right away
+	c.humanoid:MoveTo(goal) -- no path: try in a straight line
 	return "fail"
 end
 
@@ -737,20 +740,20 @@ local function stepMovement(c)
 		c.lastProgressTime = now
 		c.stalls = 0
 	elseif (c.waypoints or c.pathGoal or c.direct) and now - c.lastProgressTime > 2.5 then
-		-- Tiene a dónde ir y no avanza: tira el camino para que se recalcule
+		-- It has somewhere to go and isn't making progress: drop the path so it gets recomputed
 		c.lastProgressTime = now
 		c.stalls = c.stalls + 1
 		c.waypoints = nil
 		c.pathGoal = nil
 		if c.direct then
-			-- Algo que los rayos no vieron le corta el paso: un rato solo con caminos calculados
+			-- Something the rays didn't see blocks the way: computed paths only for a while
 			c.direct = false
 			c.noDirectUntil = now + 3
 		end
 	end
 end
 
--- Si se atasca varias veces seguidas, reaparece en el punto de patrulla más lejano a los jugadores
+-- If it gets stuck several times in a row, it respawns at the patrol point farthest from the players
 local function unstick(c)
 	local point = farthestFromPlayers(c.map, c.points)
 	if point then
@@ -767,7 +770,7 @@ local function unstick(c)
 	c.lastProgressTime = os.clock()
 end
 
--- El suelo que hay debajo de una posición (si salta o está subido a algo)
+-- The floor below a position (if it is jumping or standing on something)
 local function floorBelow(c, position)
 	local hit = workspace:Raycast(position + Vector3.new(0, 1, 0), Vector3.new(0, -15, 0), worldParams(c))
 	if hit then
@@ -776,7 +779,7 @@ local function floorBelow(c, position)
 	return position
 end
 
--- Un sitio con suelo y libre de obstáculos cerca de position (o nil)
+-- A spot with floor and free of obstacles near position (or nil)
 local function openSpot(c, position)
 	local hit = workspace:Raycast(position + Vector3.new(0, 3, 0), Vector3.new(0, -10, 0), worldParams(c))
 	if not hit or hit.Normal.Y < 0.7 then
@@ -788,7 +791,7 @@ local function openSpot(c, position)
 	return hit.Position
 end
 
--- Un sitio libre al azar a como mucho radius studs de center (o nil)
+-- A random free spot at most radius studs from center (or nil)
 local function randomOpenSpot(c, center, radius)
 	for _ = 1, 5 do
 		local spot = openSpot(c, center + Vector3.new(rng:NextNumber(-radius, radius), 0, rng:NextNumber(-radius, radius)))
@@ -799,14 +802,14 @@ local function randomOpenSpot(c, center, radius)
 	return nil
 end
 
--- El suelo justo debajo de una posición (o nil si no hay suelo cerca)
+-- The floor right below a position (or nil if there is no floor nearby)
 local function groundAt(c, position)
 	local hit = workspace:Raycast(position + Vector3.new(0, 1, 0), Vector3.new(0, -8, 0), worldParams(c))
 	return hit and hit.Position
 end
 
--- ¿Puede ir en línea recta hasta targetPosition? Cerca, en el mismo suelo y sin nada en medio
--- (rayos a la altura de los pies y del pecho, por el centro y por los dos lados del cuerpo).
+-- Can it go straight to targetPosition? Close, on the same floor and with nothing in between
+-- (rays at foot and chest height, through the center and both sides of the body).
 local function directPathClear(c, targetPosition)
 	if DIRECT_CHASE_RANGE <= 0 then
 		return false
@@ -832,13 +835,13 @@ local function directPathClear(c, targetPosition)
 			end
 		end
 	end
-	-- Sin huecos ni escalones a mitad de camino
+	-- No gaps or steps halfway
 	local middle = groundAt(c, (from + to) / 2 + Vector3.new(0, 2, 0))
 	return middle ~= nil and math.abs(middle.Y - from.Y) <= 1
 end
 
 ---------------------------------------------------------------------------
--- Gestos: girar la cabeza (todo el cuerpo), mirar alrededor, ojos, gruñir
+-- Gestures: turning the head (the whole body), looking around, eyes, growling
 ---------------------------------------------------------------------------
 local function currentYaw(c)
 	return yawOf(c.root.CFrame.LookVector)
@@ -862,7 +865,7 @@ local function lookAround(c, now)
 	end
 end
 
--- Parada, gira poco a poco hacia desiredYaw (andando, ya lo orienta el Humanoid)
+-- When stopped, turns gradually toward desiredYaw (when walking, the Humanoid orients it)
 local function updateTurn(c)
 	if not c.desiredYaw or flat(c.root.AssemblyLinearVelocity).Magnitude > 2 then
 		return
@@ -885,7 +888,7 @@ local function setEyes(c, bright)
 	end
 	c.eyesBright = bright
 	for _, eye in ipairs(c.eyes) do
-		eye.Color = bright and EYES or EYES_DIM -- siguen siendo Neon (el susto los usa)
+		eye.Color = bright and EYES or EYES_DIM -- they stay Neon (the jumpscare uses them)
 	end
 	c.glow.Brightness = bright and 0.5 or 0
 end
@@ -902,7 +905,7 @@ local function playGrowl(c, volume)
 end
 
 ---------------------------------------------------------------------------
--- Sentidos
+-- Senses
 ---------------------------------------------------------------------------
 local function hasLineOfSight(c, player)
 	local character = player.Character
@@ -914,7 +917,7 @@ local function hasLineOfSight(c, player)
 	return workspace:Raycast(origin, head.Position - origin, worldParams(c)) == nil
 end
 
--- ¿Le está apuntando este jugador con la linterna?
+-- Is this player pointing the flashlight at it?
 local function lightPointsAt(c, player)
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
@@ -930,12 +933,12 @@ local function lightPointsAt(c, player)
 		and attachment.WorldCFrame.LookVector:Dot(delta.Unit) >= math.cos(math.rad(light.Angle / 2))
 end
 
--- Actualiza lo que «sabe» de cada jugador (awareness de 0 a 1) y devuelve:
---   seen, seenDistance: el jugador confirmado (awareness 1 y percibido ahora) más cercano
---   currentDistance:    la distancia al objetivo actual, si sigue confirmado
---   suspect, suspectPos: el jugador más sospechoso (sin confirmar) y dónde lo notó
---   targetHeardPos:     dónde ha oído al objetivo actual, aunque no lo vea
--- Los rayos solo se lanzan a quien está a su alcance (y como mucho uno por jugador).
+-- Updates what it «knows» about each player (awareness from 0 to 1) and returns:
+--   seen, seenDistance: the closest confirmed player (awareness 1 and perceived now)
+--   currentDistance:    the distance to the current target, if still confirmed
+--   suspect, suspectPos: the most suspicious (unconfirmed) player and where it noticed them
+--   targetHeardPos:     where it heard the current target, even if it can't see them
+-- Rays are only cast at whoever is within range (and at most one per player).
 local function perceive(c, dt)
 	local now = os.clock()
 	local look = flat(c.root.CFrame.LookVector)
@@ -957,7 +960,7 @@ local function perceive(c, dt)
 			local moving = flat(root.AssemblyLinearVelocity).Magnitude > 6
 			local sightRange = lit and CREATURE.SightRangeLit or CREATURE.SightRange
 			if player == c.target then
-				sightRange = sightRange * 1.25 -- a quien persigue no lo suelta tan fácil
+				sightRange = sightRange * 1.25 -- whoever it is chasing doesn't get away so easily
 			end
 			local los = nil
 			local function sees()
@@ -968,11 +971,11 @@ local function perceive(c, dt)
 			end
 
 			if distance <= CREATURE.HearRange then
-				level, perceived = 1, true -- tan cerca te oye respirar
+				level, perceived = 1, true -- this close it hears you breathing
 			elseif distance > 0 and distance <= sightRange then
 				local inView = look:Dot(flat(offset).Unit) >= cosView
 				if lit and lightPointsAt(c, player) and sees() then
-					level, perceived = 1, true -- le has apuntado a la cara
+					level, perceived = 1, true -- you pointed it right at its face
 				elseif inView and sees() then
 					local rate = math.clamp(1.5 - distance / sightRange, 0.35, 1.5) / AI.DetectTime
 					if lit then
@@ -996,7 +999,7 @@ local function perceive(c, dt)
 				if distance <= range then
 					heard = true
 					if level < 0.95 then
-						level = math.min(0.95, level + AI.HearRate * dt) -- oír solo nunca confirma
+						level = math.min(0.95, level + AI.HearRate * dt) -- hearing alone never confirms
 					end
 				end
 			end
@@ -1030,8 +1033,8 @@ local function perceive(c, dt)
 	return seen, seenDistance, currentDistance, suspect, suspectPos, targetHeardPos
 end
 
--- El ruido más claro que ha oído desde la última vez (o nil). Si hay una pared en medio,
--- lo oye peor.
+-- The clearest noise it has heard since last time (or nil). If there is a wall in between,
+-- it hears it worse.
 local function pickNoise(c)
 	local info = maps[c.map]
 	if not info then
@@ -1064,7 +1067,7 @@ local function pickNoise(c)
 end
 
 ---------------------------------------------------------------------------
--- Comportamiento
+-- Behavior
 ---------------------------------------------------------------------------
 local function setTarget(c, player)
 	if c.target and c.target ~= player and c.target.Parent == Players then
@@ -1106,13 +1109,13 @@ local function startRetreat(c, duration)
 	clearPath(c)
 end
 
--- reason: "player" (le pareció verte u oírte), "noise" o "doubleback" (vuelve a por ti)
+-- reason: "player" (it thought it saw or heard you), "noise" or "doubleback" (it comes back for you)
 local function startInvestigate(c, position, reason)
 	local now = os.clock()
 	local isNew = c.state ~= "investigate"
 	setTarget(c, nil)
 	c.state = "investigate"
-	-- Cuanto más lejos, menos atina con el sitio exacto
+	-- The farther away, the less accurate it is about the exact spot
 	local distance = flatDistance(position, c.root.Position)
 	local err = math.min(6, distance * 0.12)
 	local guess = position + Vector3.new(rng:NextNumber(-err, err), 0, rng:NextNumber(-err, err))
@@ -1126,7 +1129,7 @@ local function startInvestigate(c, position, reason)
 		c.quiet = reason == "doubleback" or (reason == "player" and rng:NextNumber() < AI.StalkChance)
 		setEyes(c, not c.quiet)
 		c.humanoid.WalkSpeed = c.quiet and CREATURE.PatrolSpeed or CREATURE.SearchSpeed
-		-- Primero se queda quieta un instante y gira la cabeza hacia ahí
+		-- First it stands still for a moment and turns its head that way
 		c.humanoid:MoveTo(c.root.Position)
 		faceTowards(c, position)
 		c.pauseUntil = now + rng:NextNumber(0.4, 1.1)
@@ -1165,7 +1168,7 @@ local function startSearch(c)
 	c.state = "search"
 	c.humanoid.WalkSpeed = CREATURE.SearchSpeed
 	c.searchStarted = now
-	c.searchUntil = now + CREATURE.SearchTime + 4 -- tiempo para llegar y husmear
+	c.searchUntil = now + CREATURE.SearchTime + 4 -- time to get there and sniff around
 	c.searchCenter = c.lastSeenPos or c.root.Position
 	c.searchSpots = {}
 	c.spot = nil
@@ -1175,7 +1178,7 @@ local function startSearch(c)
 	setEyes(c, true)
 	clearPath(c)
 
-	-- 1) Adonde cree que huiste (adelanta tu último movimiento)
+	-- 1) Where it thinks you fled (predicts your last movement ahead)
 	if c.lastSeenPos and c.lastSeenVel then
 		local ahead = c.lastSeenVel * AI.SearchPredict
 		if ahead.Magnitude > 20 then
@@ -1184,7 +1187,7 @@ local function startSearch(c)
 		local spot = openSpot(c, c.lastSeenPos + ahead) or openSpot(c, c.lastSeenPos + ahead / 2)
 		table.insert(c.searchSpots, { pos = spot or floorBelow(c, c.lastSeenPos) })
 	end
-	-- 2) Los armarios de alrededor (no siempre los mira todos)
+	-- 2) The surrounding closets (it doesn't always check them all)
 	local info = maps[c.map]
 	if info then
 		local nearby = {}
@@ -1206,32 +1209,32 @@ local function startSearch(c)
 end
 
 local function startClosetHunt(c, player, closet)
-	setTarget(c, player) -- sigue siendo su objetivo: Chased sigue activo y el borde rojo también
+	setTarget(c, player) -- still its target: Chased stays on and so does the red border
 	c.state = "closet"
 	c.huntCloset = closet
 	c.huntUntil = os.clock() + 10
-	c.humanoid.WalkSpeed = math.max(CREATURE.SearchSpeed, CREATURE.ChaseSpeed - 4) -- se acerca sin prisa
+	c.humanoid.WalkSpeed = math.max(CREATURE.SearchSpeed, CREATURE.ChaseSpeed - 4) -- it approaches unhurriedly
 	c.lookAroundUntil = nil
 	clearPath(c)
 end
 
 local function catch(c, player)
-	doomed[player] = true -- ya no puede esconderse: el susto es definitivo
+	doomed[player] = true -- they can no longer hide: the jumpscare is final
 	c.state = "cooldown"
 	c.cooldownUntil = os.clock() + 3
 	c.lastEncounter = os.clock()
 	stopMoving(c)
 	setTarget(c, nil)
-	setEyes(c, true) -- el susto enseña la cara: con los ojos encendidos
+	setEyes(c, true) -- the jumpscare shows its face: with its eyes lit
 	caughtEvent:FireClient(player, c.model)
 	local character = player.Character
-	task.delay(0.6, function() -- tiempo para el susto
+	task.delay(0.6, function() -- time for the jumpscare
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if humanoid and humanoid.Health > 0 and player.Character == character and isPlaying(player, c.map) then
 			local carried = player:GetAttribute("FusesCarried") or 0
 			release(player, false)
 			humanoid.Health = 0
-			-- El aviso a los demás va después del de FuseServer, para que no lo tape
+			-- The message to the others goes after FuseServer's, so it doesn't cover it
 			task.delay(0.3, function()
 				local text = CREATURE.DisplayName .. " ha atrapado a " .. player.DisplayName
 				if carried == 1 then
@@ -1248,8 +1251,8 @@ local function catch(c, player)
 	end)
 end
 
--- Director: elige el siguiente punto de patrulla. Evita los visitados hace poco, prefiere
--- la zona donde notó a alguien y, si lleva mucho rato sin encuentros, se acerca a los jugadores.
+-- Director: picks the next patrol point. Avoids recently visited ones, prefers the area
+-- where it noticed someone and, after a long time without encounters, moves toward the players.
 local function nextPatrolPoint(c)
 	local now = os.clock()
 	local positions = playerPositions(c.map)
@@ -1291,9 +1294,9 @@ local function endSearch(c)
 	local now = os.clock()
 	local others = #playersIn(c.map)
 	if others > 0 and c.chaseLength > AI.LongChaseTime and rng:NextNumber() < 0.5 then
-		startRetreat(c, rng:NextNumber(8, 14)) -- mucha tensión seguida: un respiro
+		startRetreat(c, rng:NextNumber(8, 14)) -- a lot of tension in a row: a breather
 	elseif rng:NextNumber() < AI.DoubleBackChance then
-		startPatrol(c) -- finge que se va...
+		startPatrol(c) -- pretends to leave...
 		c.doubleBackAt = now + rng:NextNumber(5, 9)
 		c.doubleBackPos = c.searchCenter
 	else
@@ -1301,7 +1304,7 @@ local function endSearch(c)
 	end
 end
 
--- Ha llegado a donde iba: true si ya está ahí (o tan cerca como el camino le deja)
+-- It got where it was going: true if it is already there (or as close as the path allows)
 local function arrived(c, position)
 	local distance = flatDistance(position, c.root.Position)
 	return distance < 3.5 or (distance < 8 and not c.waypoints and c.pathGoal ~= nil
@@ -1318,7 +1321,7 @@ local function chaseStep(c, now, seen)
 	local closet = hiddenIn[target]
 	if closet then
 		if AI.CatchHiddenIfSeen and c.knownHidden[target] == closet then
-			startClosetHunt(c, target, closet) -- te ha visto entrar
+			startClosetHunt(c, target, closet) -- it saw you get in
 		else
 			startSearch(c)
 		end
@@ -1328,14 +1331,14 @@ local function chaseStep(c, now, seen)
 		startSearch(c)
 		return
 	end
-	-- ¿Lo alcanza? Se decide antes de recalcular el camino, que puede tardar un momento
+	-- Does it reach them? Decided before recomputing the path, which can take a moment
 	local offset = root.Position - c.root.Position
 	if seen == target and flatDistance(root.Position, c.root.Position) <= CREATURE.CatchDistance
 		and math.abs(offset.Y) < 7 and hasLineOfSight(c, target) then
 		catch(c, target)
 		return
 	end
-	-- Arranca algo más lenta (grita y se lanza): da un instante para reaccionar
+	-- Starts somewhat slower (screams and lunges): gives a moment to react
 	local speed = CREATURE.ChaseSpeed
 	if now - c.chaseStarted < AI.ChaseWindup then
 		speed = speed - AI.WindupSlowdown
@@ -1344,7 +1347,7 @@ local function chaseStep(c, now, seen)
 		c.humanoid.WalkSpeed = speed
 	end
 	if seen == target and now >= c.noDirectUntil and directPathClear(c, root.Position) then
-		-- Te tiene a la vista y no hay nada en medio: va recto, sin calcular camino
+		-- It has you in sight and nothing in between: goes straight, without computing a path
 		c.direct = true
 		c.waypoints = nil
 		c.pathGoal = nil
@@ -1354,24 +1357,24 @@ local function chaseStep(c, now, seen)
 	c.direct = false
 	local goal = c.lastSeenPos
 	if seen ~= target and c.lastSeenVel then
-		-- No te ve: va adonde calcula que has ido, no adonde te vio
+		-- It can't see you: goes where it predicts you went, not where it saw you
 		local ahead = c.lastSeenVel * math.min(now - c.lastSeenTime, AI.ChasePredict)
 		goal = openSpot(c, c.lastSeenPos + ahead) or c.lastSeenPos
 	end
 	goal = floorBelow(c, goal)
 	if goTo(c, goal, 0.4) == "busy" and not c.waypoints then
-		c.humanoid:MoveTo(goal) -- sin presupuesto este instante: sigue hacia ahí
+		c.humanoid:MoveTo(goal) -- no budget this instant: keep heading there
 	end
 end
 
 local function closetStep(c, now)
 	local closet = c.huntCloset
 	if not closet or not c.target or closet.occupant ~= c.target then
-		startSearch(c) -- ha salido (si lo ve, la vista lo vuelve a perseguir)
+		startSearch(c) -- they got out (if it sees them, sight starts the chase again)
 		return
 	end
 	if c.lookAroundUntil then
-		-- Delante de la puerta: un instante de silencio... y la abre
+		-- In front of the door: a moment of silence... and it opens it
 		if now >= c.lookAroundUntil then
 			catch(c, c.target)
 		end
@@ -1395,7 +1398,7 @@ end
 
 local function investigateStep(c, now)
 	if now < c.pauseUntil then
-		return -- girando la cabeza hacia lo que oyó
+		return -- turning its head toward what it heard
 	end
 	if now >= c.investigateUntil then
 		startPatrol(c)
@@ -1442,7 +1445,7 @@ local function searchStep(c, now)
 	if not c.spot then
 		c.spot = table.remove(c.searchSpots, 1)
 		if not c.spot then
-			-- Husmea en círculos cada vez más amplios alrededor de donde te perdió
+			-- Sniffs in widening circles around where it lost you
 			local progress = math.clamp((now - c.searchStarted) / math.max(1, c.searchUntil - c.searchStarted), 0, 1)
 			local spot = randomOpenSpot(c, c.searchCenter, 8 + 10 * progress)
 			c.spot = { pos = spot or floorBelow(c, c.searchCenter) }
@@ -1452,7 +1455,7 @@ local function searchStep(c, now)
 	if arrived(c, c.spot.pos) then
 		stopMoving(c)
 		if c.spot.closet then
-			-- Se para delante del armario y husmea
+			-- Stops in front of the closet and sniffs
 			faceTowards(c, c.spot.closet.promptPart.Position)
 			c.checkingCloset = c.spot.closet
 			c.lookAroundUntil = now + rng:NextNumber(1.2, 2.4)
@@ -1465,7 +1468,7 @@ local function searchStep(c, now)
 	end
 	if not c.waypoints and now >= c.retryAt then
 		if goTo(c, c.spot.pos, 99) == "fail" then
-			c.spot = nil -- no llega: prueba otro sitio
+			c.spot = nil -- can't get there: try another spot
 		end
 	end
 end
@@ -1491,13 +1494,13 @@ end
 
 local function patrolStep(c, now)
 	if c.doubleBackAt and now >= c.doubleBackAt then
-		-- Ha fingido irse: vuelve en silencio a donde te perdió
+		-- It pretended to leave: silently returns to where it lost you
 		c.doubleBackAt = nil
 		startInvestigate(c, c.doubleBackPos, "doubleback")
 		return
 	end
 	if now < c.pauseUntil then
-		lookAround(c, now) -- parada, escucha y mira a los lados
+		lookAround(c, now) -- stopped, listens and looks around
 		return
 	end
 	if c.waypoints or now < c.retryAt then
@@ -1514,17 +1517,17 @@ local function patrolStep(c, now)
 		local index
 		c.patrolGoal, index = nextPatrolPoint(c)
 		c.visited[index] = now
-		-- Mucho rato sin encuentros y lejos de todos: a veces se la oye a lo lejos
+		-- A long time without encounters and far from everyone: sometimes it is heard in the distance
 		if now - c.lastEncounter > AI.CalmTime * 0.5 and nearestTo(c.root.Position, playerPositions(c.map)) > 40
 			and rng:NextNumber() < 0.35 then
 			playGrowl(c, 0.55)
 		end
-		-- Ritmo algo irregular: no siempre pasea igual de rápido
+		-- Somewhat irregular pace: it doesn't always walk at the same speed
 		c.humanoid.WalkSpeed = CREATURE.PatrolSpeed * rng:NextNumber(0.85, 1.15)
 	end
 	local result = goTo(c, c.patrolGoal, 99)
 	if result == "fail" then
-		c.patrolGoal = nil -- no hay camino: la próxima vez elige otro punto
+		c.patrolGoal = nil -- no path: next time it picks another point
 	end
 end
 
@@ -1542,11 +1545,11 @@ local function think(c, dt)
 	end
 
 	local seen, seenDistance, currentDistance, suspect, suspectPos, targetHeardPos = perceive(c, dt)
-	-- Retirándose solo reacciona a quien se le pone delante
+	-- While retreating it only reacts to whoever gets right in front of it
 	if c.state == "retreat" and seen and seenDistance > 20 then
 		seen = nil
 	end
-	-- Sigue al mismo jugador salvo que otro esté claramente más cerca (no salta de uno a otro)
+	-- Keeps following the same player unless another is clearly closer (doesn't jump between them)
 	if (c.state == "chase" or c.state == "closet") and currentDistance and seen ~= c.target
 		and seenDistance > currentDistance - 4 then
 		seen = c.target
@@ -1560,7 +1563,7 @@ local function think(c, dt)
 		c.lastSeenVel = flat(root.AssemblyLinearVelocity)
 		c.lastSeenTime = now
 	elseif c.state == "chase" and targetHeardPos then
-		c.lastSeenPos = targetHeardPos -- no te ve, pero te oye correr: sabe por dónde vas
+		c.lastSeenPos = targetHeardPos -- it can't see you, but it hears you running: it knows which way you're going
 	end
 
 	if c.state == "chase" then
@@ -1568,7 +1571,7 @@ local function think(c, dt)
 	elseif c.state == "closet" then
 		closetStep(c, now)
 	else
-		-- Algo le llama la atención: una figura o tus pasos (prioridad) o un ruido
+		-- Something catches its attention: a figure or your footsteps (priority) or a noise
 		if suspect and c.state ~= "retreat" then
 			if c.state ~= "investigate" or (now - c.investigateSetAt > 1
 				and flatDistance(suspectPos, c.investigatePos) > 6) then
@@ -1606,7 +1609,7 @@ local function updateFootsteps(c)
 	else
 		c.footsteps.PlaybackSpeed = 0.6
 	end
-	c.footsteps.Volume = c.quiet and 0.3 or 0.9 -- acechando, casi no se la oye llegar
+	c.footsteps.Volume = c.quiet and 0.3 or 0.9 -- stalking, you can barely hear it coming
 end
 
 local function updateDistances(c)
@@ -1627,7 +1630,7 @@ local function runCreature(c)
 	local lastTick = os.clock()
 	while not c.stopped and c.model.Parent ~= nil do
 		local now = os.clock()
-		local dt = math.min(now - lastTick, 0.5) -- si el servidor se atasca, no da saltos enormes
+		local dt = math.min(now - lastTick, 0.5) -- if the server hitches, no huge jumps
 		lastTick = now
 		local ok, err = pcall(function()
 			refreshQueryParams(c)
@@ -1652,11 +1655,11 @@ local function runCreature(c)
 	end
 	setTarget(c, nil)
 	c.waypoints = nil
-	c.path:Destroy() -- el camino no va dentro del mapa: se libera aquí
+	c.path:Destroy() -- the path isn't inside the map: it is released here
 end
 
 ---------------------------------------------------------------------------
--- Partidas
+-- Matches
 ---------------------------------------------------------------------------
 local function spawnCreature(info)
 	local map = info.map
@@ -1676,7 +1679,7 @@ local function spawnCreature(info)
 	local parts = buildCreature(spawnPosition)
 	parts.model.Parent = map
 	pcall(function()
-		parts.root:SetNetworkOwner(nil) -- la mueve el servidor, no un jugador
+		parts.root:SetNetworkOwner(nil) -- the server moves it, not a player
 	end)
 	local rayParams, overlapParams = newQueryParams()
 	local now = os.clock()
@@ -1694,22 +1697,22 @@ local function spawnCreature(info)
 		growl = parts.growl,
 		points = points,
 		path = PathfindingService:CreatePath(AGENT),
-		rayParams = rayParams,         -- los renueva refreshQueryParams en cada decisión
+		rayParams = rayParams,         -- refreshed by refreshQueryParams on every decision
 		overlapParams = overlapParams,
 		state = "patrol",
 		target = nil,
-		-- Lo que sabe de cada jugador (tablas débiles: si alguien se va, se olvida solo)
-		awareness = weakTable(),       -- [jugador] = 0..1
-		lastVisible = weakTable(),     -- [jugador] = última vez que lo vio de verdad
-		knownHidden = weakTable(),     -- [jugador] = armario donde lo vio meterse
+		-- What it knows about each player (weak tables: if someone leaves, it is forgotten automatically)
+		awareness = weakTable(),       -- [player] = 0..1
+		lastVisible = weakTable(),     -- [player] = last time it truly saw them
+		knownHidden = weakTable(),     -- [player] = closet it saw them get into
 		lastSeenPos = nil,
 		lastSeenVel = nil,
 		lastSeenTime = 0,
 		chaseStarted = 0,
 		chaseLength = 0,
-		lastEncounter = now,           -- para el director: último momento de tensión
+		lastEncounter = now,           -- for the director: last moment of tension
 		noiseHandled = now,
-		-- Movimiento
+		-- Movement
 		waypoints = nil,
 		waypointIndex = 0,
 		pathGoal = nil,
@@ -1718,13 +1721,13 @@ local function spawnCreature(info)
 		lastProgressPos = parts.root.Position,
 		lastProgressTime = now,
 		stalls = 0,
-		direct = false,        -- true = persigue en línea recta, sin camino calculado
-		noDirectUntil = 0,     -- hasta entonces no va recto (se atascó yendo recto)
-		desiredYaw = nil,      -- hacia dónde gira cuando está parada
+		direct = false,        -- true = chasing in a straight line, without a computed path
+		noDirectUntil = 0,     -- until then it doesn't go straight (it got stuck going straight)
+		desiredYaw = nil,      -- where it turns to when stopped
 		nextLook = 0,
-		-- Estados
+		-- States
 		patrolGoal = nil,
-		visited = {},          -- [índice de punto] = cuándo fue
+		visited = {},          -- [point index] = when it went there
 		pauseUntil = 0,
 		investigatePos = nil,
 		investigateSetAt = 0,
@@ -1742,7 +1745,7 @@ local function spawnCreature(info)
 		doubleBackAt = nil,
 		doubleBackPos = nil,
 		cooldownUntil = 0,
-		-- Presencia
+		-- Presence
 		quiet = false,
 		eyesBright = true,
 		lastGrowl = 0,
@@ -1796,7 +1799,7 @@ local function setupMap(map)
 	map:GetAttributeChangedSignal("State"):Connect(onState)
 	onState()
 
-	-- Se abre la salida: el estruendo se oye en todo el edificio y va hacia allí
+	-- The exit opens: the crash is heard across the whole building and it heads there
 	map:GetAttributeChangedSignal("ExitOpen"):Connect(function()
 		if map:GetAttribute("ExitOpen") == true and map:GetAttribute("State") == "running" and info.lastFusePos then
 			addNoise(map, info.lastFusePos, NOISE.ExitOpen, "exit")
@@ -1818,18 +1821,18 @@ matchesFolder.ChildRemoved:Connect(function(map)
 end)
 
 ---------------------------------------------------------------------------
--- Jugadores
+-- Players
 ---------------------------------------------------------------------------
 local function onInMatchChanged(player)
 	if player:GetAttribute("InMatch") ~= true then
-		release(player, false) -- si estaba escondido, se suelta (MatchServer lo moverá)
+		release(player, false) -- if they were hiding, release them (MatchServer will move them)
 		doomed[player] = nil
 		player:SetAttribute("Chased", false)
 		player:SetAttribute("CreatureDistance", 999)
 	end
 end
 
--- Lo que hace ruido, leído de los atributos que ya ponen otros scripts (sin tocarlos)
+-- What makes noise, read from attributes other scripts already set (without touching them)
 local function watchNoises(player)
 	local lastFuses = player:GetAttribute("FusesCarried") or 0
 	local lastBattery = player:GetAttribute("Battery") or 0
@@ -1843,14 +1846,14 @@ local function watchNoises(player)
 		lastFuses = fuses
 		local humanoid = getHumanoid(player)
 		if not humanoid or humanoid.Health <= 0 then
-			return -- al caer los suelta: eso no es ruido suyo
+			return -- when they go down they drop them: that isn't their noise
 		end
 		if fuses > before then
 			playerNoise(player, NOISE.FusePickup, "fuse")
 		elseif fuses < before then
 			local position, map = playerNoise(player, NOISE.FusePlace, "fusebox")
 			if position and maps[map] then
-				maps[map].lastFusePos = position -- por si con esto se abre la salida
+				maps[map].lastFusePos = position -- in case this opens the exit
 			end
 		end
 	end)
@@ -1858,7 +1861,7 @@ local function watchNoises(player)
 		local battery = player:GetAttribute("Battery") or 0
 		local before = lastBattery
 		lastBattery = battery
-		if battery - before >= 5 then -- gastarla baja de uno en uno; una pila sube de golpe
+		if battery - before >= 5 then -- draining lowers it one by one; a battery raises it all at once
 			playerNoise(player, NOISE.Battery, "battery")
 		end
 	end)
@@ -1886,7 +1889,7 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 ---------------------------------------------------------------------------
--- Avisos de montaje (salen en Output, en la ventana del servidor)
+-- Setup warnings (shown in Output, in the server window)
 ---------------------------------------------------------------------------
 local playerScripts = StarterPlayer:FindFirstChild("StarterPlayerScripts")
 if not (playerScripts and playerScripts:FindFirstChild("CreatureClient")) then

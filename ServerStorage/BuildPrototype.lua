@@ -1,28 +1,28 @@
 --[[
-	BuildPrototype  ·  ModuleScript  ·  ServerStorage  ·  Fase 2
-	Construye lo que falte del prototipo:
-	  · Workspace > Lobby: suelo, farolas, punto de aparición y 3 salas.
-	  · ServerStorage > Maps > TestBuilding: el edificio que se copia en cada partida.
-	Además guarda la sala de la fase 1 (TestRoom) en ServerStorage y borra el
-	constructor anterior (BuildTestRoom), al que sustituye.
-	Se ejecuta en modo edición, desde la Command Bar:
+	BuildPrototype  ·  ModuleScript  ·  ServerStorage  ·  Phase 2
+	Builds whatever is missing from the prototype:
+	  · Workspace > Lobby: floor, lamps, spawn point and 3 rooms.
+	  · ServerStorage > Maps > TestBuilding: the building copied for every match.
+	It also stores the phase 1 room (TestRoom) in ServerStorage and deletes the
+	previous builder (BuildTestRoom), which it replaces.
+	It is run in edit mode, from the Command Bar:
 
 		require(game.ServerStorage.BuildPrototype:Clone())()
 
-	(Con :Clone(), Studio usa siempre la versión actual de este script.)
-	Si no lo ejecutas, MatchServer lo ejecuta al pulsar Play (el mundo existe solo
-	durante la prueba). Ejecutarlo en la Command Bar sirve para verlo y editarlo.
-	Solo crea lo que no existe: para reconstruir algo, bórralo y vuelve a ejecutarlo.
+	(With :Clone(), Studio always uses the current version of this script.)
+	If you don't run it, MatchServer runs it when Play is pressed (the world exists only
+	during the test). Running it from the Command Bar lets you see and edit it.
+	It only creates what doesn't exist: to rebuild something, delete it and run it again.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local H = 14             -- altura de las paredes del edificio
-local Y = 1 + H / 2      -- centro de las paredes interiores (el suelo acaba en y = 1)
-local OY = (H + 1) / 2   -- centro de las paredes exteriores (de y = 0 a y = 15)
-local LOBBY_CENTER = Vector3.new(0, 0, 160) -- lejos del origen, donde se edita el mapa
+local H = 14             -- height of the building walls
+local Y = 1 + H / 2      -- center of the interior walls (the floor ends at y = 1)
+local OY = (H + 1) / 2   -- center of the exterior walls (from y = 0 to y = 15)
+local LOBBY_CENTER = Vector3.new(0, 0, 160) -- far from the origin, where the map is edited
 
 local WALL = Color3.fromRGB(92, 90, 86)
 local DARK = Color3.fromRGB(58, 56, 53)
@@ -49,7 +49,7 @@ local function block(parent, name, size, position, color, material)
 	return part
 end
 
--- Invisible y sin colisiones: para marcadores y zonas
+-- Invisible and without collisions: for markers and areas
 local function makeGhost(part)
 	part.Transparency = 1
 	part.CanCollide = false
@@ -59,14 +59,14 @@ local function makeGhost(part)
 	return part
 end
 
--- Texto en una cara de una Part. lines = { {nombre, texto, color, alto de 0 a 1}, ... }
+-- Text on a face of a Part. lines = { {name, text, color, height from 0 to 1}, ... }
 local function addSignText(part, face, lines)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "SurfaceGui"
 	gui.Face = face
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 40
-	gui.LightInfluence = 0 -- se lee igual con luz o a oscuras
+	gui.LightInfluence = 0 -- reads the same in light or darkness
 	gui.Parent = part
 	local top = 0
 	for _, line in ipairs(lines) do
@@ -86,34 +86,34 @@ local function addSignText(part, face, lines)
 end
 
 ---------------------------------------------------------------------------
--- Edificio de prueba (plantilla que se copia en cada partida)
+-- Test building (template copied for every match)
 ---------------------------------------------------------------------------
 local function buildTestBuilding(pickupTag)
 	local map = Instance.new("Model")
 
-	-- Suelo, techo y paredes exteriores: 60 x 60 studs
+	-- Floor, ceiling and exterior walls: 60 x 60 studs
 	block(map, "Floor", Vector3.new(60, 1, 60), Vector3.new(0, 0.5, 0), DARK)
 	block(map, "Ceiling", Vector3.new(62, 1, 62), Vector3.new(0, H + 1.5, 0), DARK)
 	block(map, "WallSouth", Vector3.new(62, H + 1, 1), Vector3.new(0, OY, 30.5))
 	block(map, "WallWest", Vector3.new(1, H + 1, 60), Vector3.new(-30.5, OY, 0))
 	block(map, "WallEast", Vector3.new(1, H + 1, 60), Vector3.new(30.5, OY, 0))
-	-- Pared norte con el hueco de la salida (x = 18..24)
+	-- North wall with the exit opening (x = 18..24)
 	block(map, "WallNorthA", Vector3.new(49, H + 1, 1), Vector3.new(-6.5, OY, -30.5))
 	block(map, "WallNorthB", Vector3.new(7, H + 1, 1), Vector3.new(27.5, OY, -30.5))
 	block(map, "ExitLintel", Vector3.new(6, 5, 1), Vector3.new(21, 12.5, -30.5))
 	block(map, "ExitThreshold", Vector3.new(6, 1, 1), Vector3.new(21, 0.5, -30.5), DARK)
 
-	-- Pared este-oeste con una puerta (zona de inicio -> sala oeste)
+	-- East-west wall with a door (starting area -> west room)
 	block(map, "InnerWallA1", Vector3.new(13, H, 1), Vector3.new(-23.5, Y, 10))
 	block(map, "InnerWallA2", Vector3.new(41, H, 1), Vector3.new(9.5, Y, 10))
 	block(map, "DoorTopA", Vector3.new(6, 5, 1), Vector3.new(-14, 12.5, 10))
 
-	-- Pared norte-sur con una puerta (sala oeste -> sala este)
+	-- North-south wall with a door (west room -> east room)
 	block(map, "InnerWallB1", Vector3.new(1, H, 10), Vector3.new(0, Y, -25))
 	block(map, "InnerWallB2", Vector3.new(1, H, 24), Vector3.new(0, Y, -2))
 	block(map, "DoorTopB", Vector3.new(1, 5, 6), Vector3.new(0, 12.5, -17))
 
-	-- Obstáculos para que la linterna proyecte sombras
+	-- Obstacles so the flashlight casts shadows
 	local props = Instance.new("Folder")
 	props.Name = "Props"
 	props.Parent = map
@@ -127,7 +127,7 @@ local function buildTestBuilding(pickupTag)
 	block(props, "Crate5", Vector3.new(3, 3, 3), Vector3.new(12, 2.5, -22), WOOD, Enum.Material.WoodPlanks)
 	block(props, "Shelf2", Vector3.new(2, 6, 10), Vector3.new(26, 4, 2), METAL, Enum.Material.Metal)
 
-	-- Pilas (duplica una con Ctrl+D para poner más; la copia conserva la etiqueta)
+	-- Batteries (duplicate one with Ctrl+D to add more; the copy keeps the tag)
 	local pickups = Instance.new("Folder")
 	pickups.Name = "BatteryPickups"
 	pickups.Parent = map
@@ -142,18 +142,18 @@ local function buildTestBuilding(pickupTag)
 		part.Color = Color3.fromRGB(120, 210, 90)
 		part.Material = Enum.Material.SmoothPlastic
 		part.Parent = pickups
-		local glow = Instance.new("PointLight") -- brillo tenue para encontrarla a oscuras
+		local glow = Instance.new("PointLight") -- faint glow to find it in the dark
 		glow.Color = Color3.fromRGB(120, 255, 120)
 		glow.Brightness = 0.6
 		glow.Range = 5
 		glow.Parent = part
 		CollectionService:AddTag(part, pickupTag)
 	end
-	battery("Battery1", Vector3.new(10, 5.35, 18))    -- encima de Crate1
-	battery("Battery2", Vector3.new(-26, 1.35, -27))  -- rincón de la sala oeste
-	battery("Battery3", Vector3.new(25, 1.35, -26))   -- sala este, junto a la salida
+	battery("Battery1", Vector3.new(10, 5.35, 18))    -- on top of Crate1
+	battery("Battery2", Vector3.new(-26, 1.35, -27))  -- corner of the west room
+	battery("Battery3", Vector3.new(25, 1.35, -26))   -- east room, next to the exit
 
-	-- Luz de emergencia roja sobre la primera puerta
+	-- Red emergency light above the first door
 	local emergency = block(map, "EmergencyLight", Vector3.new(3, 0.6, 0.3), Vector3.new(-14, 10.6, 10.65),
 		Color3.fromRGB(255, 40, 30), Enum.Material.Neon)
 	local red = Instance.new("PointLight")
@@ -162,8 +162,8 @@ local function buildTestBuilding(pickupTag)
 	red.Range = 14
 	red.Parent = emergency
 
-	-- Salida: puerta (cerrada en la plantilla; MatchServer la abre según ExitOpen),
-	-- letrero y un pequeño vestíbulo con la zona de escape
+	-- Exit: door (closed in the template; MatchServer opens it according to ExitOpen),
+	-- sign and a small vestibule with the escape area
 	block(map, "ExitDoor", Vector3.new(6, 9, 0.6), Vector3.new(21, 5.5, -30.5),
 		Color3.fromRGB(110, 30, 25), Enum.Material.Metal)
 	local exitSign = block(map, "ExitSign", Vector3.new(5, 1.2, 0.3), Vector3.new(21, 10.75, -29.85),
@@ -182,8 +182,8 @@ local function buildTestBuilding(pickupTag)
 	block(map, "VestibuleCeiling", Vector3.new(8, 1, 11), Vector3.new(21, H + 1.5, -36.5), DARK)
 	makeGhost(block(map, "ExitZone", Vector3.new(6, 8, 7), Vector3.new(21, 5, -37)))
 
-	-- Puntos de aparición de los jugadores (invisibles), justo delante de la puerta de
-	-- la luz roja: al entrar se ve de frente
+	-- Player spawn points (invisible), right in front of the door with the
+	-- red light: you see it head-on when you enter
 	local spawns = Instance.new("Folder")
 	spawns.Name = "PlayerSpawns"
 	spawns.Parent = map
@@ -195,12 +195,12 @@ local function buildTestBuilding(pickupTag)
 		makeGhost(block(spawns, "Spawn" .. i, Vector3.new(2, 0.2, 2), position))
 	end
 
-	map.WorldPivot = CFrame.new() -- el origen del mapa es (0, 0, 0)
+	map.WorldPivot = CFrame.new() -- the map origin is (0, 0, 0)
 	return map
 end
 
 ---------------------------------------------------------------------------
--- Lobby (de noche, con farolas: la oscuridad del juego también lo cubre)
+-- Lobby (at night, with lamps: the game's darkness covers it too)
 ---------------------------------------------------------------------------
 local function buildLobby()
 	local c = LOBBY_CENTER
@@ -213,16 +213,16 @@ local function buildLobby()
 	local spawnPad = Instance.new("SpawnLocation")
 	spawnPad.Name = "LobbySpawn"
 	spawnPad.Size = Vector3.new(8, 0.4, 8)
-	spawnPad.CFrame = CFrame.new(c + Vector3.new(0, 1.2, 22)) -- mira hacia las salas
+	spawnPad.CFrame = CFrame.new(c + Vector3.new(0, 1.2, 22)) -- faces the rooms
 	spawnPad.Anchored = true
 	spawnPad.Color = Color3.fromRGB(70, 74, 86)
 	spawnPad.Material = Enum.Material.SmoothPlastic
 	spawnPad.TopSurface = Enum.SurfaceType.Smooth
-	spawnPad.Duration = 0 -- sin campo de fuerza
+	spawnPad.Duration = 0 -- no force field
 	spawnPad.Neutral = true
 	spawnPad.Parent = lobby
 
-	-- Farolas
+	-- Lamps
 	local lamps = Instance.new("Folder")
 	lamps.Name = "Lamps"
 	lamps.Parent = lobby
@@ -244,7 +244,7 @@ local function buildLobby()
 		light.Parent = bulb
 	end
 
-	-- Cartel de bienvenida, encima de las salas
+	-- Welcome sign, above the rooms
 	local welcome = block(lobby, "WelcomeSign", Vector3.new(36, 3.6, 0.4), c + Vector3.new(0, 15, -18.5), SIGN,
 		Enum.Material.SmoothPlastic)
 	addSignText(welcome, Enum.NormalId.Back, {
@@ -252,7 +252,7 @@ local function buildLobby()
 		{ "Line2", "Pulsa «Estoy listo» en el centro para empezar", Color3.fromRGB(255, 220, 140), 0.5 },
 	})
 
-	-- Salas: zona de color + punto central + 3 paredes + letrero
+	-- Rooms: colored area + center point + 3 walls + sign
 	local rooms = Instance.new("Folder")
 	rooms.Name = "Rooms"
 	rooms.Parent = lobby
@@ -269,7 +269,7 @@ local function buildLobby()
 		zone.CanQuery = false
 		zone.CanTouch = false
 
-		-- Aquí aparece «Estoy listo» (lo crea MatchServer) y una luz del color de la sala
+		-- «Estoy listo» (I'm ready) appears here (created by MatchServer) plus a light in the room's color
 		local readyPoint = makeGhost(block(room, "ReadyPoint", Vector3.new(1, 1, 1), center + Vector3.new(0, 4, 0)))
 		local glow = Instance.new("PointLight")
 		glow.Color = color
@@ -285,7 +285,7 @@ local function buildLobby()
 			Enum.Material.SmoothPlastic)
 		addSignText(sign, Enum.NormalId.Back, {
 			{ "Title", "SALA " .. i, color, 0.55 },
-			-- MatchServer cambia este texto al arrancar; si se queda así, no está funcionando
+			-- MatchServer changes this text on startup; if it stays like this, it isn't working
 			{ "Status", "MatchServer no está activo (mira Output)", Color3.fromRGB(230, 230, 230), 0.45 },
 		})
 
@@ -296,14 +296,14 @@ end
 
 ---------------------------------------------------------------------------
 return function()
-	-- Lee GameConfig si existe (una copia, para no usar una versión vieja en caché)
+	-- Reads GameConfig if it exists (a copy, to avoid using an old cached version)
 	local configModule = ReplicatedStorage:FindFirstChild("GameConfig")
 	local config = configModule and require(configModule:Clone())
 	local pickupTag = config and config.BatteryPickups and config.BatteryPickups.Tag or "BatteryPickup"
 	local mapName = config and config.Match and config.Match.MapName or "TestBuilding"
 	local report = {}
 
-	-- Restos de la fase 1
+	-- Phase 1 leftovers
 	local oldRoom = workspace:FindFirstChild("TestRoom")
 	if oldRoom then
 		local oldBackup = ServerStorage:FindFirstChild("TestRoom_Fase1")
@@ -325,7 +325,7 @@ return function()
 		table.insert(report, "borrado el SpawnLocation de la plantilla Baseplate")
 	end
 
-	-- Mapa que se copia en cada partida
+	-- Map copied for every match
 	local maps = ServerStorage:FindFirstChild("Maps")
 	if not maps then
 		maps = Instance.new("Folder")

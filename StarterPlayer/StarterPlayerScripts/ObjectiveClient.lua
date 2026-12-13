@@ -1,8 +1,8 @@
 --[[
-	ObjectiveClient  ·  LocalScript  ·  StarterPlayer > StarterPlayerScripts  ·  Fase 3
-	Enseña arriba el objetivo de la partida («Fusibles colocados 1/3 · llevas 1...»).
-	El texto lo pone el servidor en el atributo Objective del jugador; aquí solo se muestra
-	mientras estás dentro de una partida.
+	ObjectiveClient  ·  LocalScript  ·  StarterPlayer > StarterPlayerScripts  ·  Phase 3
+	Shows the match objective at the top («Fusibles colocados 1/3 · llevas 1...»).
+	The text is set by the server in the player's Objective attribute; here it is only
+	shown while you are inside a match.
 ]]
 
 local Players = game:GetService("Players")
@@ -28,7 +28,7 @@ label.Text = ""
 label.Visible = false
 label.Parent = gui
 
--- Que el texto encoja en pantallas pequeñas, pero no crezca de más en las grandes
+-- Let the text shrink on small screens, but not grow too much on large ones
 local sizeLimit = Instance.new("UITextSizeConstraint")
 sizeLimit.MaxTextSize = 18
 sizeLimit.MinTextSize = 10

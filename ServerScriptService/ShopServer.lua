@@ -1,17 +1,20 @@
 --[[
-	ShopServer  ·  Script  ·  ServerScriptService  ·  Fase 5
-	Tienda del lobby: un mostrador junto al punto de aparición donde se compra el Game
-	Pass de batería extendida (más segundos de luz). La partida se puede ganar sin él:
-	hay pilas gratis por el mapa.
-	  · Mantén E (o toca, o X en el mando) en «Comprar»: sale la ventana de compra de Roblox.
-	  · Al comprar, FlashlightServer sube la batería al momento (ya escucha la compra).
-	  · El ID del pase va en GameConfig.GamePass.ExtendedBatteryId, solo el número y sin
-	    comillas (0 = tienda sin configurar).
-	  · Si el juego es de tu cuenta, Roblox te da tu propio pase: verás «Ya tienes...» en
-	    vez de la ventana de compra. La ventana la ven los jugadores que no lo tienen.
-	  · Sitio propio (opcional): una Part ShopSpot dentro de Workspace > Lobby; el mostrador
-	    se apoya en su cara de abajo y mira hacia su cara Front.
-	El precio del cartel lo pone ShopClient en cada pantalla (puede variar según el país).
+	ShopServer  ·  Script  ·  ServerScriptService  ·  Phase 5
+	Lobby shop: a counter next to the spawn point where the extended battery Game Pass
+	(more seconds of light) is sold. The match can be won without it: there are free
+	batteries around the map.
+	  · Hold E (or tap, or X on a gamepad) on «Comprar» (Buy): Roblox's purchase window
+	    appears.
+	  · On purchase, FlashlightServer raises the battery immediately (it already listens
+	    for the purchase).
+	  · The pass ID goes in GameConfig.GamePass.ExtendedBatteryId, just the number and
+	    without quotes (0 = shop not configured).
+	  · If the game belongs to your account, Roblox gives you your own pass: you'll see
+	    «Ya tienes...» (You already have...) instead of the purchase window. The window is
+	    seen by players who don't own it.
+	  · Custom spot (optional): a ShopSpot Part inside Workspace > Lobby; the counter
+	    rests on its bottom face and faces its Front face.
+	The price on the sign is set by ShopClient on each screen (it may vary by country).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,7 +33,7 @@ local GREEN = Color3.fromRGB(120, 230, 110)
 local AMBER = Color3.fromRGB(255, 205, 120)
 
 ---------------------------------------------------------------------------
--- Canales compartidos
+-- Shared channels
 ---------------------------------------------------------------------------
 local function getOrCreate(parent, className, name)
 	local object = parent:FindFirstChild(name)
@@ -45,7 +48,7 @@ end
 local flashlightRemotes = getOrCreate(ReplicatedStorage, "Folder", "FlashlightRemotes")
 local notifyRemote = getOrCreate(flashlightRemotes, "RemoteEvent", "FlashlightNotify")
 local shopRemotes = getOrCreate(ReplicatedStorage, "Folder", "ShopRemotes")
-local mouseRemote = getOrCreate(shopRemotes, "RemoteEvent", "PurchaseMouse") -- true = soltar el ratón
+local mouseRemote = getOrCreate(shopRemotes, "RemoteEvent", "PurchaseMouse") -- true = release the mouse
 
 local function notify(player, text)
 	if player.Parent == Players then
@@ -63,7 +66,7 @@ local function hideMarker(part)
 end
 
 ---------------------------------------------------------------------------
--- El mostrador
+-- The counter
 ---------------------------------------------------------------------------
 local function shopBase(lobby)
 	local spot = lobby:FindFirstChild("ShopSpot")
@@ -73,7 +76,7 @@ local function shopBase(lobby)
 	end
 	local spawnPad = lobby:FindFirstChild("LobbySpawn")
 	if spawnPad and spawnPad:IsA("BasePart") then
-		-- A la derecha del punto de aparición, mirando hacia él
+		-- To the right of the spawn point, facing it
 		return spawnPad.CFrame * CFrame.new(12, -spawnPad.Size.Y / 2, -2) * CFrame.Angles(0, math.rad(90), 0)
 	end
 	return nil
@@ -97,7 +100,7 @@ local function buildShop(lobby, base)
 	end
 
 	local counter = block("Counter", Vector3.new(5, 3.5, 2), CFrame.new(0, 1.75, 0), WOOD, Enum.Material.WoodPlanks)
-	-- Una pila grande de muestra sobre el mostrador, con brillo para verla a oscuras
+	-- A large sample battery on the counter, glowing so it can be seen in the dark
 	local battery = block("DisplayBattery", Vector3.new(2.6, 1.2, 1.2), CFrame.new(0, 4.1, 0), GREEN, Enum.Material.SmoothPlastic)
 	battery.Shape = Enum.PartType.Cylinder
 	battery.CanCollide = false
@@ -111,7 +114,7 @@ local function buildShop(lobby, base)
 	glow.Range = 14
 	glow.Parent = battery
 
-	-- Cartel sobre dos postes, legible desde el frente (cara Front del mostrador)
+	-- Sign on two posts, readable from the front (the counter's Front face)
 	block("PostLeft", Vector3.new(0.25, 5.6, 0.25), CFrame.new(-3.2, 2.8, 0.7), WOOD, Enum.Material.Wood)
 	block("PostRight", Vector3.new(0.25, 5.6, 0.25), CFrame.new(3.2, 2.8, 0.7), WOOD, Enum.Material.Wood)
 	local sign = block("Sign", Vector3.new(7, 3.2, 0.3), CFrame.new(0, 7.2, 0.7), SIGN, Enum.Material.SmoothPlastic)
@@ -162,7 +165,7 @@ local function onShopTriggered(player)
 		notify(player, "La tienda no está configurada: falta el ID del Game Pass en GameConfig")
 		return
 	end
-	mouseRemote:FireClient(player, true) -- ShopClient suelta el ratón para poder pulsar
+	mouseRemote:FireClient(player, true) -- ShopClient releases the mouse so you can click
 	local ok, err = pcall(function()
 		MarketplaceService:PromptGamePassPurchase(player, PASS_ID)
 	end)
@@ -177,14 +180,14 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, gameP
 	if PASS_ID == 0 or gamePassId ~= PASS_ID or player.Parent ~= Players then
 		return
 	end
-	mouseRemote:FireClient(player, false) -- ventana cerrada: el ratón vuelve a la primera persona
+	mouseRemote:FireClient(player, false) -- window closed: the mouse goes back to first person
 	if wasPurchased then
 		notify(player, "¡Gracias! Batería extendida activada: " .. FL.ExtendedBatterySeconds .. " s de luz")
 	end
 end)
 
 ---------------------------------------------------------------------------
--- Avisos de montaje (salen en Output, en la ventana del servidor)
+-- Setup warnings (shown in Output, in the server window)
 ---------------------------------------------------------------------------
 if type(PASS.ExtendedBatteryId) ~= "number" then
 	warn("[ShopServer] GameConfig.GamePass.ExtendedBatteryId tiene que ser un número sin comillas.")
@@ -196,7 +199,7 @@ if not (shopClient and shopClient:IsA("LocalScript")) then
 end
 
 ---------------------------------------------------------------------------
--- Arranque: espera al lobby (MatchServer puede construirlo al pulsar Play)
+-- Startup: waits for the lobby (MatchServer may build it when Play is pressed)
 ---------------------------------------------------------------------------
 local lobby = workspace:WaitForChild("Lobby", 60)
 if not lobby then
@@ -221,7 +224,7 @@ else
 	warn("[ShopServer] La tienda del lobby no tiene ProximityPrompt.")
 end
 
--- Texto común del precio (ShopClient lo cambia en cada pantalla por el precio de ese jugador)
+-- Shared price text (ShopClient replaces it on each screen with that player's price)
 local priceLabel = shop:FindFirstChild("Price", true)
 if priceLabel and priceLabel:IsA("TextLabel") then
 	if PASS_ID == 0 then

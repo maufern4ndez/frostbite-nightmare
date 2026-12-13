@@ -15,9 +15,11 @@ local function newScare(model,hits)
 	if not jumpscare then return false end
 	local options={Model=model}
 	if hits==1 then
-		-- Primer encuentro: solo un aviso (más corto)
+		-- Primer encuentro: solo un aviso (más corto). Prioridad 2: si te atrapa la
+		-- criatura mientras se ve, su susto (prioridad 3) lo corta y sí se ve
 		options.Text="TE HA VISTO  ·  Un susto más y te atrapa"
 		options.Duration=1
+		options.Priority=2
 	end
 	return jumpscare.Play("Musguero",options)
 end

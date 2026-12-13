@@ -1,10 +1,10 @@
 --[[
 	FlashlightServer  ·  Script  ·  ServerScriptService
-	El servidor manda: guarda la batería de cada jugador, decide si la linterna
-	puede encenderse, la gasta mientras está encendida, aplica las recargas de
-	las pilas y comprueba quién tiene el Game Pass de batería extendida.
-	Fase 2: cada partida empieza con la batería llena y la linterna apagada
-	(lo indica el atributo InMatch, que pone MatchServer).
+	The server is in charge: it stores each player's battery, decides whether the
+	flashlight can turn on, drains it while it is on, applies battery pickup
+	recharges and checks who owns the extended battery Game Pass.
+	Phase 2: every match starts with a full battery and the flashlight off
+	(signaled by the InMatch attribute, set by MatchServer).
 ]]
 
 local Players = game:GetService("Players")
@@ -17,7 +17,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
 local FL = Config.Flashlight
 local PASS = Config.GamePass
 local PICKUP = Config.BatteryPickups
--- Igual que ShopServer: si el ID se escribió con comillas, se sigue entendiendo como número
+-- Same as ShopServer: if the ID was written with quotes, it is still read as a number
 local PASS_ID = tonumber(PASS.ExtendedBatteryId) or 0
 
 local ATTACHMENT_NAME = "FlashlightAttachment"
@@ -25,7 +25,7 @@ local LIGHT_NAME = "Flashlight"
 local MAX_PITCH = math.rad(80)
 
 ---------------------------------------------------------------------------
--- RemoteEvents: se crean solos al pulsar Play (no los crees a mano)
+-- RemoteEvents: created automatically when Play is pressed (don't create them by hand)
 ---------------------------------------------------------------------------
 local function getOrCreate(parent, className, name)
 	local object = parent:FindFirstChild(name)
@@ -41,10 +41,10 @@ local remotes = getOrCreate(ReplicatedStorage, "Folder", "FlashlightRemotes")
 local toggleRemote = getOrCreate(remotes, "RemoteEvent", "ToggleFlashlight")
 local aimRemote = getOrCreate(remotes, "UnreliableRemoteEvent", "FlashlightAim")
 local notifyRemote = getOrCreate(remotes, "RemoteEvent", "FlashlightNotify")
-remotes:SetAttribute("FlashlightServerVersion", 2) -- MatchServer comprueba que este script sea de la fase 2
+remotes:SetAttribute("FlashlightServerVersion", 2) -- MatchServer checks that this script is the phase 2 version
 
 ---------------------------------------------------------------------------
--- Estado de cada jugador (solo vive en el servidor)
+-- Per-player state (lives only on the server)
 ---------------------------------------------------------------------------
 local states = {}
 
@@ -52,7 +52,7 @@ local function notify(player, text)
 	notifyRemote:FireClient(player, text)
 end
 
--- Publica la batería como atributo del jugador, redondeada a décimas
+-- Publishes the battery as a player attribute, rounded to tenths
 local function pushBattery(player, state)
 	local rounded = math.floor(state.battery * 10 + 0.5) / 10
 	if rounded ~= state.lastSent then
@@ -89,7 +89,7 @@ local function canUseFlashlight(player)
 end
 
 ---------------------------------------------------------------------------
--- Game Pass de batería extendida
+-- Extended battery Game Pass
 ---------------------------------------------------------------------------
 local function ownsExtendedBattery(player)
 	if RunService:IsStudio() and PASS.StudioTestExtended then
@@ -123,7 +123,7 @@ local function grantExtendedBattery(player)
 	print("[Linterna] " .. player.Name .. " tiene batería extendida: " .. state.max .. " s")
 end
 
--- Si alguien compra el pase durante la partida, se le aplica al momento
+-- If someone buys the pass during the match, it is applied immediately
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, gamePassId, wasPurchased)
 	if wasPurchased and PASS_ID ~= 0 and gamePassId == PASS_ID then
 		grantExtendedBattery(player)
@@ -131,7 +131,7 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, gameP
 end)
 
 ---------------------------------------------------------------------------
--- La linterna va en la cabeza del personaje: así todos ven su luz
+-- The flashlight goes on the character's head: that way everyone sees its light
 ---------------------------------------------------------------------------
 local function mountFlashlight(player, head)
 	local old = head:FindFirstChild(ATTACHMENT_NAME)
@@ -145,7 +145,7 @@ local function mountFlashlight(player, head)
 
 	local light = Instance.new("SpotLight")
 	light.Name = LIGHT_NAME
-	light.Face = Enum.NormalId.Front -- en un Attachment, Front es su eje -Z (hacia delante)
+	light.Face = Enum.NormalId.Front -- in an Attachment, Front is its -Z axis (forward)
 	light.Brightness = FL.Brightness
 	light.Range = FL.Range
 	light.Angle = FL.Angle
@@ -159,13 +159,13 @@ local function mountFlashlight(player, head)
 end
 
 local function onCharacterAdded(player, character)
-	setLightOn(player, false) -- al reaparecer empieza apagada; la batería se conserva
+	setLightOn(player, false) -- on respawn it starts off; the battery is kept
 
 	local head = character:WaitForChild("Head", 10)
 	if head then
 		mountFlashlight(player, head)
 	end
-	-- Si Roblox sustituye la cabeza al cargar el avatar, se vuelve a montar
+	-- If Roblox replaces the head when loading the avatar, it is set up again
 	character.ChildAdded:Connect(function(child)
 		if child.Name == "Head" and child:IsA("BasePart") then
 			mountFlashlight(player, child)
@@ -183,7 +183,7 @@ local function onCharacterAdded(player, character)
 end
 
 ---------------------------------------------------------------------------
--- Entrada y salida de jugadores
+-- Players joining and leaving
 ---------------------------------------------------------------------------
 local function onPlayerAdded(player)
 	if states[player] then
@@ -211,7 +211,7 @@ local function onPlayerAdded(player)
 		task.spawn(onCharacterAdded, player, player.Character)
 	end
 
-	-- Al entrar en una partida, batería llena; al entrar o salir, linterna apagada
+	-- On entering a match, full battery; on entering or leaving, flashlight off
 	player:GetAttributeChangedSignal("InMatch"):Connect(function()
 		if player:GetAttribute("InMatch") == true then
 			state.battery = state.max
@@ -220,7 +220,7 @@ local function onPlayerAdded(player)
 		setLightOn(player, false)
 	end)
 
-	-- Comprobar el Game Pass (la respuesta puede tardar un momento)
+	-- Check the Game Pass (the answer can take a moment)
 	if ownsExtendedBattery(player) and states[player] == state then
 		grantExtendedBattery(player)
 	end
@@ -236,7 +236,7 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 ---------------------------------------------------------------------------
--- Encender / apagar: lo pide el cliente, decide el servidor
+-- Toggle on / off: the client asks, the server decides
 ---------------------------------------------------------------------------
 toggleRemote.OnServerEvent:Connect(function(player)
 	local state = states[player]
@@ -245,7 +245,7 @@ toggleRemote.OnServerEvent:Connect(function(player)
 	end
 	local now = os.clock()
 	if now - state.lastToggle < 0.1 then
-		return -- protección contra spam
+		return -- spam protection
 	end
 	state.lastToggle = now
 
@@ -258,7 +258,7 @@ toggleRemote.OnServerEvent:Connect(function(player)
 	end
 end)
 
--- El cliente envía si mira arriba o abajo, para orientar la luz que ven los demás
+-- The client sends whether it looks up or down, to aim the light the others see
 aimRemote.OnServerEvent:Connect(function(player, pitch)
 	local state = states[player]
 	if not state or type(pitch) ~= "number" or pitch ~= pitch then
@@ -278,7 +278,7 @@ aimRemote.OnServerEvent:Connect(function(player, pitch)
 end)
 
 ---------------------------------------------------------------------------
--- Gasto de batería: solo mientras la linterna está encendida
+-- Battery drain: only while the flashlight is on
 ---------------------------------------------------------------------------
 RunService.Heartbeat:Connect(function(dt)
 	for player, state in pairs(states) do
@@ -294,7 +294,7 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 ---------------------------------------------------------------------------
--- Pilas: cualquier Part con la etiqueta BatteryPickup
+-- Batteries: any Part with the BatteryPickup tag
 ---------------------------------------------------------------------------
 local function setPickupAvailable(part, available)
 	part:SetAttribute("Taken", not available)
@@ -311,8 +311,8 @@ local function setPickupAvailable(part, available)
 end
 
 local function setupPickup(part)
-	-- Solo las pilas que están en el mundo: las de la plantilla de ServerStorage se
-	-- preparan cuando su copia entra en Workspace al empezar una partida
+	-- Only batteries in the world: the ones in the ServerStorage template are
+	-- prepared when their copy enters Workspace at the start of a match
 	if not part:IsDescendantOf(workspace) or part:FindFirstChild("BatteryPrompt") then
 		return
 	end
@@ -345,7 +345,7 @@ local function setupPickup(part)
 		if not state or part:GetAttribute("Taken") then
 			return
 		end
-		-- El servidor comprueba la distancia: no se fía del cliente
+		-- The server checks the distance: it doesn't trust the client
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if not root or (root.Position - part.Position).Magnitude > PICKUP.MaxDistance + 6 then

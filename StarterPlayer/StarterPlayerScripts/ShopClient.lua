@@ -1,10 +1,9 @@
 --[[
-	ShopClient  ·  LocalScript  ·  StarterPlayer > StarterPlayerScripts  ·  Fase 5
-	  · El juego va en primera persona con el ratón bloqueado y oculto. Mientras está
-	    abierta la ventana de compra del Game Pass, este script lo suelta y lo enseña para
-	    que puedas pulsar «Comprar»; al cerrarla, todo vuelve como estaba.
-	  · Pone en el cartel de la tienda el precio que te corresponde a ti (puede variar
-	    según el país).
+	ShopClient  ·  LocalScript  ·  StarterPlayer > StarterPlayerScripts  ·  Phase 5
+	  · The game is first person with the mouse locked and hidden. While the Game Pass
+	    purchase window is open, this script releases and shows it so you can click
+	    «Comprar» (Buy); when it closes, everything goes back to how it was.
+	  · Puts the price that applies to you on the shop sign (it may vary by country).
 ]]
 
 local Players = game:GetService("Players")
@@ -18,14 +17,14 @@ local PASS_ID = tonumber(Config.GamePass.ExtendedBatteryId) or 0
 local mouseRemote = ReplicatedStorage:WaitForChild("ShopRemotes"):WaitForChild("PurchaseMouse")
 
 ---------------------------------------------------------------------------
--- Ratón libre mientras se compra
+-- Free mouse while purchasing
 ---------------------------------------------------------------------------
 local gui = Instance.new("ScreenGui")
 gui.Name = "ShopMouse"
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
--- Un botón invisible con Modal = true suelta el ratón mientras está visible
+-- An invisible button with Modal = true releases the mouse while it is visible
 local freeMouse = Instance.new("TextButton")
 freeMouse.Name = "FreeMouse"
 freeMouse.Size = UDim2.fromOffset(1, 1)
@@ -49,12 +48,12 @@ local token = 0
 local function setFree(free)
 	token = token + 1
 	freeMouse.Visible = free
-	UserInputService.MouseIconEnabled = free -- FlashlightClient lo tiene oculto en primera persona
+	UserInputService.MouseIconEnabled = free -- FlashlightClient keeps it hidden in first person
 	if not free then
 		return
 	end
-	-- Red de seguridad por si la ventana se cierra sin avisar: se vuelve a bloquear si te
-	-- alejas del mostrador o a los 5 minutos (nunca a mitad de una compra normal)
+	-- Safety net in case the window closes without notice: it locks again if you
+	-- walk away from the counter or after 5 minutes (never in the middle of a normal purchase)
 	local myToken = token
 	local started = os.clock()
 	task.spawn(function()
@@ -86,7 +85,7 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(finishedPlaye
 end)
 
 ---------------------------------------------------------------------------
--- Precio del cartel para este jugador
+-- Sign price for this player
 ---------------------------------------------------------------------------
 local function productInfo()
 	local ok, info = pcall(function()

@@ -1,8 +1,8 @@
 --[[
 	FlashlightClient  ·  LocalScript  ·  StarterPlayer > StarterPlayerScripts
-	Primera persona, controles (F, botón táctil y mando), HUD de batería,
-	tu linterna pegada a la cámara y el parpadeo con poca batería.
-	El cliente solo PIDE encender o apagar: el servidor es quien decide.
+	First person, controls (F, touch button and gamepad), battery HUD,
+	your flashlight attached to the camera and the flicker on low battery.
+	The client only ASKS to turn on or off: the server is the one that decides.
 ]]
 
 local Players = game:GetService("Players")
@@ -18,13 +18,13 @@ local player = Players.LocalPlayer
 local isTouch = UserInputService.TouchEnabled
 
 ---------------------------------------------------------------------------
--- Primera persona
+-- First person
 ---------------------------------------------------------------------------
 player.CameraMode = Enum.CameraMode.LockFirstPerson
 UserInputService.MouseIconEnabled = false
 StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 
--- En TU pantalla tu cuerpo no proyecta sombras, para que no tape tu linterna
+-- On YOUR screen your body casts no shadows, so it doesn't block your flashlight
 local function hideOwnShadows(character)
 	local function apply(object)
 		if object:IsA("BasePart") then
@@ -42,7 +42,7 @@ end
 player.CharacterAdded:Connect(hideOwnShadows)
 
 ---------------------------------------------------------------------------
--- Configuración y RemoteEvents (los crea FlashlightServer)
+-- Settings and RemoteEvents (created by FlashlightServer)
 ---------------------------------------------------------------------------
 local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
 local FL = Config.Flashlight
@@ -67,7 +67,7 @@ local function playClick(speed)
 end
 
 ---------------------------------------------------------------------------
--- HUD (se crea por código: no hace falta montar nada en StarterGui)
+-- HUD (created in code: nothing needs to be set up in StarterGui)
 ---------------------------------------------------------------------------
 local playerGui = player:WaitForChild("PlayerGui")
 
@@ -127,7 +127,7 @@ barFill.BorderSizePixel = 0
 barFill.Parent = barBack
 addCorner(barFill, UDim.new(0, 4))
 
--- Mensajes cortos ("Sin batería", "+45 s de batería"...)
+-- Short messages ("Sin batería", "+45 s de batería"...)
 local toast = makeLabel(hud, Enum.TextXAlignment.Center)
 toast.AnchorPoint = Vector2.new(0.5, 0)
 toast.Position = UDim2.new(0.5, 0, 0.22, 0)
@@ -137,7 +137,7 @@ toast.TextColor3 = Color3.fromRGB(235, 235, 235)
 toast.TextTransparency = 1
 toast.TextStrokeTransparency = 1
 
--- Punto de mira (en móvil no hace falta)
+-- Crosshair (not needed on mobile)
 local crosshairGui = Instance.new("ScreenGui")
 crosshairGui.Name = "Crosshair"
 crosshairGui.IgnoreGuiInset = true
@@ -155,7 +155,7 @@ dot.BorderSizePixel = 0
 dot.Parent = crosshairGui
 addCorner(dot, UDim.new(1, 0))
 
--- Botón táctil (solo en pantallas táctiles), encima del botón de saltar
+-- Touch button (touch screens only), above the jump button
 local touchButton = nil
 if isTouch then
 	touchButton = Instance.new("TextButton")
@@ -245,7 +245,7 @@ local function showToast(text)
 end
 
 ---------------------------------------------------------------------------
--- Encender / apagar: F, botón táctil o Y en el mando
+-- Toggle on / off: F, touch button or Y on a gamepad
 ---------------------------------------------------------------------------
 local lastPress = 0
 local lastPitchSent = nil
@@ -260,7 +260,7 @@ local function requestToggle()
 	local battery = readBattery()
 	local isOn = player:GetAttribute("FlashlightOn") == true
 	if not isOn and battery <= 0 then
-		playClick(0.6) -- clic "muerto": no hay batería
+		playClick(0.6) -- "dead" click: no battery
 	else
 		playClick(1)
 	end
@@ -280,7 +280,7 @@ end
 
 notifyRemote.OnClientEvent:Connect(showToast)
 
--- Solo estos atributos cambian el HUD (los demás, como CreatureDistance, no lo redibujan)
+-- Only these attributes change the HUD (the rest, like CreatureDistance, don't redraw it)
 local HUD_ATTRIBUTES = { Battery = true, BatteryMax = true, FlashlightOn = true, HasExtendedBattery = true }
 
 player.AttributeChanged:Connect(function(attribute)
@@ -289,9 +289,9 @@ player.AttributeChanged:Connect(function(attribute)
 	end
 	if attribute == "FlashlightOn" then
 		if player:GetAttribute("FlashlightOn") then
-			lastPitchSent = nil -- al encender, enviar la orientación enseguida
+			lastPitchSent = nil -- when turning on, send the orientation right away
 		elseif readBattery() <= 0.15 then
-			playClick(0.6) -- se ha apagado sola por falta de batería
+			playClick(0.6) -- it turned off by itself due to lack of battery
 		end
 	end
 	updateHud()
@@ -299,7 +299,7 @@ end)
 updateHud()
 
 ---------------------------------------------------------------------------
--- Cada frame
+-- Every frame
 ---------------------------------------------------------------------------
 local lastAimSent = 0
 
@@ -310,7 +310,7 @@ local function getFlashlight(character)
 	return attachment, light
 end
 
--- Devuelve 1 con batería normal; con poca, la luz se debilita y da tirones
+-- Returns 1 with normal battery; when low, the light weakens and stutters
 local function flickerFactor(owner, now)
 	local max = owner:GetAttribute("BatteryMax")
 	local battery = owner:GetAttribute("Battery")
@@ -321,10 +321,10 @@ local function flickerFactor(owner, now)
 	if fraction >= FL.FlickerBelowFraction then
 		return 1
 	end
-	local lowness = 1 - fraction / FL.FlickerBelowFraction -- de 0 a 1 según se agota
+	local lowness = 1 - fraction / FL.FlickerBelowFraction -- from 0 to 1 as it runs out
 	local noise = math.noise(now * 9, (owner.UserId % 997) + 0.37)
 	if noise < -0.45 + 0.45 * lowness then
-		return 0.05 -- apagón momentáneo
+		return 0.05 -- momentary blackout
 	end
 	return 1 - 0.45 * lowness
 end
@@ -336,13 +336,13 @@ RunService:BindToRenderStep("FlashlightFollow", Enum.RenderPriority.Camera.Value
 	end
 	local now = os.clock()
 
-	-- 1) Tu linterna sigue exactamente a tu cámara (este cambio solo se ve en tu pantalla)
+	-- 1) Your flashlight follows your camera exactly (this change is only visible on your screen)
 	local myAttachment = getFlashlight(player.Character)
 	if myAttachment then
 		myAttachment.WorldCFrame = camera.CFrame * FL.LocalOffset
 	end
 
-	-- 2) Envía si miras arriba o abajo, para que tus compañeros vean tu haz moverse
+	-- 2) Sends whether you look up or down, so your teammates see your beam move
 	if player:GetAttribute("FlashlightOn") and now - lastAimSent >= 1 / FL.AimSendRate then
 		local pitch = math.asin(math.clamp(camera.CFrame.LookVector.Y, -1, 1))
 		if lastPitchSent == nil or math.abs(pitch - lastPitchSent) > 0.02 then
@@ -352,7 +352,7 @@ RunService:BindToRenderStep("FlashlightFollow", Enum.RenderPriority.Camera.Value
 		end
 	end
 
-	-- 3) Parpadeo con poca batería: tu linterna y las de tus compañeros
+	-- 3) Low battery flicker: your flashlight and your teammates'
 	for _, other in ipairs(Players:GetPlayers()) do
 		local _, light = getFlashlight(other.Character)
 		if light then
@@ -360,7 +360,7 @@ RunService:BindToRenderStep("FlashlightFollow", Enum.RenderPriority.Camera.Value
 		end
 	end
 
-	-- 4) La barra late cuando queda poca batería
+	-- 4) The bar pulses when the battery is low
 	local battery, max = readBattery()
 	if battery / math.max(max, 1) <= FL.LowBatteryFraction then
 		barFill.BackgroundTransparency = 0.3 + 0.3 * math.sin(now * 8)
