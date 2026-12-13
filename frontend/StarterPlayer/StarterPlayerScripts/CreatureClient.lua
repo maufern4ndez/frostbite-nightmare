@@ -1,12 +1,12 @@
 --[[
-	CreatureClient  ·  LocalScript  ·  StarterPlayer > StarterPlayerScripts  ·  Fase 4
-	Lo que notas cuando la criatura anda cerca:
-	  · Los bordes de la pantalla se oscurecen y el corazón late más rápido cuanto más
-	    cerca está; si te persigue, el borde se vuelve rojo.
-	  · Muy cerca, tu linterna parpadea.
-	  · Escondido en un armario: miras hacia la puerta y un aviso te dice cómo salir.
-	  · Si te atrapa: susto a pantalla completa.
-	Lee los atributos CreatureDistance, Chased, Hidden e InMatch que pone CreatureServer.
+	CreatureClient  ·  LocalScript  ·  StarterPlayer > StarterPlayerScripts  ·  Phase 4
+	What you notice when the creature is nearby:
+	  · The screen edges darken and your heart beats faster the closer it is; if it is
+	    chasing you, the border turns red.
+	  · Very close, your flashlight flickers.
+	  · Hidden in a closet: you face the door and a hint tells you how to get out.
+	  · If it catches you: full-screen jumpscare.
+	Reads the CreatureDistance, Chased, Hidden and InMatch attributes set by CreatureServer.
 ]]
 
 local Players = game:GetService("Players")
@@ -23,11 +23,11 @@ local player = Players.LocalPlayer
 local caughtEvent = ReplicatedStorage:WaitForChild("CreatureRemotes"):WaitForChild("CreatureCaught")
 local playerGui = player:WaitForChild("PlayerGui")
 
-local NEAR_RANGE = 38     -- a partir de esta distancia empiezan los efectos
-local FLICKER_RANGE = 16  -- más cerca de esto, tu linterna parpadea
+local NEAR_RANGE = 38     -- effects start from this distance
+local FLICKER_RANGE = 16  -- closer than this, your flashlight flickers
 
 ---------------------------------------------------------------------------
--- Bordes oscuros (por debajo del resto de la interfaz)
+-- Dark edges (below the rest of the UI)
 ---------------------------------------------------------------------------
 local vignetteGui = Instance.new("ScreenGui")
 vignetteGui.Name = "CreatureVignette"
@@ -54,13 +54,13 @@ local function addEdge(position, size, rotation)
 	gradient.Parent = frame
 	table.insert(edges, frame)
 end
-addEdge(UDim2.fromScale(0, 0), UDim2.fromScale(0.35, 1), 0)      -- izquierda
-addEdge(UDim2.fromScale(0.65, 0), UDim2.fromScale(0.35, 1), 180) -- derecha
-addEdge(UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.35), 90)     -- arriba
-addEdge(UDim2.fromScale(0, 0.65), UDim2.fromScale(1, 0.35), 270) -- abajo
+addEdge(UDim2.fromScale(0, 0), UDim2.fromScale(0.35, 1), 0)      -- left
+addEdge(UDim2.fromScale(0.65, 0), UDim2.fromScale(0.35, 1), 180) -- right
+addEdge(UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.35), 90)     -- top
+addEdge(UDim2.fromScale(0, 0.65), UDim2.fromScale(1, 0.35), 270) -- bottom
 
 ---------------------------------------------------------------------------
--- Aviso de escondido
+-- Hidden hint
 ---------------------------------------------------------------------------
 local hudGui = Instance.new("ScreenGui")
 hudGui.Name = "CreatureHUD"
@@ -77,7 +77,7 @@ end
 
 local hiddenLabel = Instance.new("TextLabel")
 hiddenLabel.AnchorPoint = Vector2.new(0.5, 1)
-hiddenLabel.Position = UDim2.new(0.5, 0, 1, -72) -- encima del panel de batería
+hiddenLabel.Position = UDim2.new(0.5, 0, 1, -72) -- above the battery panel
 hiddenLabel.Size = UDim2.new(1, -40, 0, 24)
 hiddenLabel.BackgroundTransparency = 1
 hiddenLabel.Font = Enum.Font.GothamBold
@@ -92,7 +92,7 @@ sizeLimit.MaxTextSize = 18
 sizeLimit.MinTextSize = 10
 sizeLimit.Parent = hiddenLabel
 
--- Al esconderte: miras hacia la puerta del armario y su aviso dice «Salir» (solo en tu pantalla)
+-- When you hide: you face the closet door and its prompt says «Salir» (Get out) (only on your screen)
 local localPrompt = nil
 
 local function nearestClosetPrompt(position)
@@ -101,7 +101,7 @@ local function nearestClosetPrompt(position)
 		return nil
 	end
 	local best, bestDistance = nil, 5
-	-- Solo se miran los armarios (carpeta Closets de cada partida), no todo el edificio
+	-- Only the closets are searched (each match's Closets folder), not the whole building
 	for _, map in ipairs(matches:GetChildren()) do
 		local closets = map:FindFirstChild("Closets")
 		if closets then
@@ -121,7 +121,7 @@ end
 
 player:GetAttributeChangedSignal("Hidden"):Connect(function()
 	if player:GetAttribute("Hidden") == true then
-		task.wait(0.1) -- deja que llegue la nueva posición
+		task.wait(0.1) -- let the new position arrive
 		if player:GetAttribute("Hidden") ~= true then
 			return
 		end
@@ -146,7 +146,7 @@ player:GetAttributeChangedSignal("Hidden"):Connect(function()
 end)
 
 ---------------------------------------------------------------------------
--- Latido
+-- Heartbeat
 ---------------------------------------------------------------------------
 local heartbeat = Instance.new("Sound")
 heartbeat.Name = "Heartbeat"
@@ -161,11 +161,11 @@ local function thump(volume)
 end
 
 ---------------------------------------------------------------------------
--- Cada frame (después de FlashlightClient, que va en Camera + 1)
+-- Every frame (after FlashlightClient, which runs at Camera + 1)
 ---------------------------------------------------------------------------
 local nextBeat = 0
 local beatBoost = 0
-local shownAlpha, shownChased = nil, nil -- lo último que se puso en los bordes
+local shownAlpha, shownChased = nil, nil -- the last values applied to the edges
 
 RunService:BindToRenderStep("CreatureEffects", Enum.RenderPriority.Camera.Value + 2, function(dt)
 	local now = os.clock()
@@ -181,7 +181,7 @@ RunService:BindToRenderStep("CreatureEffects", Enum.RenderPriority.Camera.Value 
 		end
 	end
 
-	-- Latido: más rápido y más fuerte cuanto más cerca
+	-- Heartbeat: faster and louder the closer it is
 	if intensity > 0.12 and now >= nextBeat then
 		nextBeat = now + 1.1 - 0.7 * intensity
 		beatBoost = 0.25
@@ -193,7 +193,7 @@ RunService:BindToRenderStep("CreatureEffects", Enum.RenderPriority.Camera.Value 
 	end
 	beatBoost = math.max(0, beatBoost - dt)
 
-	-- Los bordes solo se tocan si cambian (en el lobby, casi nunca)
+	-- The edges are only touched when they change (in the lobby, almost never)
 	local alpha = math.clamp(intensity * 0.8 + beatBoost * intensity, 0, 0.95)
 	if alpha ~= shownAlpha or chased ~= shownChased then
 		shownAlpha, shownChased = alpha, chased
@@ -204,7 +204,7 @@ RunService:BindToRenderStep("CreatureEffects", Enum.RenderPriority.Camera.Value 
 		end
 	end
 
-	-- Muy cerca: tu linterna parpadea (FlashlightClient ya le ha puesto el brillo de este frame)
+	-- Very close: your flashlight flickers (FlashlightClient already set this frame's brightness)
 	if inMatch and distance < FLICKER_RANGE then
 		local character = player.Character
 		local head = character and character:FindFirstChild("Head")
@@ -224,11 +224,11 @@ RunService:BindToRenderStep("CreatureEffects", Enum.RenderPriority.Camera.Value 
 end)
 
 ---------------------------------------------------------------------------
--- Susto cuando te atrapa
--- Lo dibuja el sistema de jumpscares (ReplicatedStorage > Jumpscare, susto «Acechador»).
--- Si ese módulo no está o GameConfig.Jumpscare.Enabled = false, sale el susto sencillo de antes.
+-- Jumpscare when it catches you
+-- Drawn by the jumpscare system (ReplicatedStorage > Jumpscare, «Acechador» jumpscare).
+-- If that module is missing or GameConfig.Jumpscare.Enabled = false, the old simple jumpscare is shown.
 ---------------------------------------------------------------------------
-local jumpscareModule = nil -- false = no se pudo cargar
+local jumpscareModule = nil -- false = it couldn't be loaded
 local function getJumpscare()
 	if jumpscareModule == nil then
 		local module = ReplicatedStorage:FindFirstChild("Jumpscare")
@@ -269,7 +269,7 @@ local function legacyScare(creature)
 		if copyHead then
 			for _, object in ipairs(copy:GetDescendants()) do
 				if object:IsA("Sound") then
-					object:Destroy() -- en la copia sobran los sonidos
+					object:Destroy() -- sounds aren't needed in the copy
 				end
 			end
 			copy.Parent = view

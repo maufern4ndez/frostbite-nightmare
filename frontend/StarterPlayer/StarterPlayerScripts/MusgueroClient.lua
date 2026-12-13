@@ -1,9 +1,9 @@
 local gui=game.Players.LocalPlayer:WaitForChild("PlayerGui")
 local tween=game:GetService("TweenService")
 local RS=game:GetService("ReplicatedStorage")
--- El susto lo dibuja el sistema de jumpscares (ReplicatedStorage > Jumpscare, susto «Musguero»).
--- Si ese módulo no está o está desactivado, sale el susto sencillo de antes.
-local jumpscare=nil -- false = no se pudo cargar
+-- The jumpscare is drawn by the jumpscare system (ReplicatedStorage > Jumpscare, «Musguero» jumpscare).
+-- If that module is missing or disabled, the old simple jumpscare is shown.
+local jumpscare=nil -- false = it couldn't be loaded
 local function newScare(model,hits)
 	if jumpscare==nil then
 		local module=RS:FindFirstChild("Jumpscare")
@@ -15,8 +15,8 @@ local function newScare(model,hits)
 	if not jumpscare then return false end
 	local options={Model=model}
 	if hits==1 then
-		-- Primer encuentro: solo un aviso (más corto). Prioridad 2: si te atrapa la
-		-- criatura mientras se ve, su susto (prioridad 3) lo corta y sí se ve
+		-- First encounter: just a warning (shorter). Priority 2: if the creature catches you
+		-- while it is showing, its jumpscare (priority 3) cuts it off and is shown
 		options.Text="TE HA VISTO  ·  Un susto más y te atrapa"
 		options.Duration=1
 		options.Priority=2
@@ -57,7 +57,7 @@ RS:WaitForChild("SustoDeEscarcha").OnClientEvent:Connect(function(model,hits)
 	label.Text=hits==1 and "TE HA VISTO  ·  Un susto más y te atrapa" or "EL MUSGUERO TE ATRAPÓ"
 	label.Parent=layer
 	local sound=Instance.new("Sound")
-	sound.SoundId="rbxasset://sounds/impact_explosion_03.mp3" -- uuhhh.mp3 ya no existe en Roblox
+	sound.SoundId="rbxasset://sounds/impact_explosion_03.mp3" -- uuhhh.mp3 no longer exists in Roblox
 	sound.PlaybackSpeed=0.62
 	sound.Volume=0.8
 	sound.Parent=layer

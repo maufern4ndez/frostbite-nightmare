@@ -1,29 +1,29 @@
 --[[
-	Jumpscare  ·  ModuleScript  ·  ReplicatedStorage  ·  Sustos a pantalla completa
-	Una imagen (o la criatura en 3D) se te echa encima con un grito, sacudidas,
-	destellos, pantalla roja y cortes de distorsión, y desaparece de golpe.
-	Todos los valores se cambian en GameConfig.Jumpscare.
+	Jumpscare  ·  ModuleScript  ·  ReplicatedStorage  ·  Full-screen jumpscares
+	An image (or the creature in 3D) lunges at you with a scream, shaking, flashes,
+	a red screen and distortion glitches, and vanishes abruptly.
+	Every value is changed in GameConfig.Jumpscare.
 
-	CÓMO LANZAR UN SUSTO
-	  Desde un Script (servidor):
+	HOW TO TRIGGER A JUMPSCARE
+	  From a Script (server):
 	      local Jumpscare = require(game.ReplicatedStorage.Jumpscare)
-	      Jumpscare.Play(player, "Trampa")                    -- a un jugador
-	      Jumpscare.Play({ jugador1, jugador2 }, "Trampa")    -- a varios
+	      Jumpscare.Play(player, "Trampa")                    -- to one player
+	      Jumpscare.Play({ player1, player2 }, "Trampa")      -- to several
 	      Jumpscare.PlayAll("Trampa", { Text = "NO MIRES ATRÁS" })
-	    Devuelve a cuántos jugadores se lo ha enviado. El servidor no repite el
-	    susto a un mismo jugador antes de ServerCooldown segundos.
-	  Desde un LocalScript (solo en la pantalla de ese jugador):
-	      Jumpscare.Play("Acechador", { Model = criatura })
-	    Devuelve false solo si los sustos están desactivados (Enabled = false).
-	  Sin programar: etiqueta JumpscareTrigger en una Part (lo explica JumpscareServer).
+	    Returns how many players it was sent to. The server doesn't repeat the
+	    jumpscare to the same player before ServerCooldown seconds.
+	  From a LocalScript (only on that player's screen):
+	      Jumpscare.Play("Acechador", { Model = creature })
+	    Returns false only if jumpscares are disabled (Enabled = false).
+	  Without code: the JumpscareTrigger tag on a Part (explained in JumpscareServer).
 
-	Lo que puedes pasar en el último valor (opcional) es cualquier ajuste de
-	GameConfig.Jumpscare (Text, ImageId, SoundId, Volume, Duration...) y además:
-	  Model = un modelo del Workspace: si no hay imagen, se ve su cara en 3D.
-	  Name  = el nombre que sustituye a {criatura} en el texto.
+	The last (optional) value can be any GameConfig.Jumpscare setting (Text, ImageId,
+	SoundId, Volume, Duration...) plus:
+	  Model = a Workspace model: if there is no image, its face is shown in 3D.
+	  Name  = the name that replaces {criatura} in the text.
 
-	Para otros LocalScripts: Jumpscare.IsPlaying(), y los eventos Jumpscare.Started
-	y Jumpscare.Ended (reciben el nombre del susto).
+	For other LocalScripts: Jumpscare.IsPlaying(), and the events Jumpscare.Started
+	and Jumpscare.Ended (they receive the jumpscare's name).
 ]]
 
 local Players = game:GetService("Players")
@@ -35,9 +35,9 @@ local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
 local Jumpscare = {}
 
 ---------------------------------------------------------------------------
--- Ajustes. Cada valor sale de (en este orden): lo que se pasa al lanzarlo,
--- el susto en GameConfig.Jumpscare.Profiles, GameConfig.Jumpscare y, si
--- falta, esta tabla.
+-- Settings. Each value comes from (in this order): what is passed when triggering it,
+-- the jumpscare in GameConfig.Jumpscare.Profiles, GameConfig.Jumpscare and, if
+-- missing, this table.
 ---------------------------------------------------------------------------
 local DEFAULTS = {
 	Enabled = true,
@@ -66,7 +66,7 @@ local DEFAULTS = {
 	StudioTestKey = Enum.KeyCode.J,
 	StudioTestProfile = "Acechador",
 }
--- Estos aceptan texto o número (un ID suelto)
+-- These accept text or a number (a bare ID)
 local CONTENT_KEYS = { ImageId = true, SoundId = true, StingSoundId = true }
 
 local function settings()
@@ -89,7 +89,7 @@ local function accepts(key, value)
 	return kind == typeof(DEFAULTS[key])
 end
 
--- Junta los ajustes de un susto (un valor mal escrito se avisa y se usa el de por defecto)
+-- Merges a jumpscare's settings (a mistyped value is warned about and the default is used)
 local function resolve(profileName, overrides)
 	local section = settings()
 	local profiles = type(section.Profiles) == "table" and section.Profiles or {}
@@ -131,7 +131,7 @@ local function resolve(profileName, overrides)
 	return result
 end
 
--- Convierte 123, "123", "rbxassetid://123" o un enlace con ?id=123 en un ID de contenido
+-- Turns 123, "123", "rbxassetid://123" or a link with ?id=123 into a content ID
 local function toContent(value)
 	if type(value) == "number" then
 		return value > 0 and ("rbxassetid://" .. math.floor(value)) or ""
@@ -154,7 +154,7 @@ local function toContent(value)
 end
 
 ---------------------------------------------------------------------------
--- SERVIDOR: envía el susto a los jugadores (lo dibuja su propio cliente)
+-- SERVER: sends the jumpscare to the players (each client draws it)
 ---------------------------------------------------------------------------
 if RunService:IsServer() then
 	local function getOrCreate(parent, className, name)
@@ -169,13 +169,13 @@ if RunService:IsServer() then
 
 	local remotes = getOrCreate(ReplicatedStorage, "Folder", "JumpscareRemotes")
 	local playRemote = getOrCreate(remotes, "RemoteEvent", "PlayJumpscare")
-	local lastSent = {} -- [jugador] = os.clock() del último susto enviado
+	local lastSent = {} -- [player] = os.clock() of the last jumpscare sent
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastSent[player] = nil
 	end)
 
-	-- Solo viaja lo que el cliente sabe usar
+	-- Only what the client knows how to use is sent
 	local function cleanOverrides(overrides)
 		if type(overrides) ~= "table" then
 			return nil
@@ -235,7 +235,7 @@ if RunService:IsServer() then
 end
 
 ---------------------------------------------------------------------------
--- CLIENTE: dibuja el susto en tu pantalla
+-- CLIENT: draws the jumpscare on your screen
 ---------------------------------------------------------------------------
 local ContentProvider = game:GetService("ContentProvider")
 local SoundService = game:GetService("SoundService")
@@ -249,13 +249,13 @@ local endedEvent = Instance.new("BindableEvent")
 Jumpscare.Started = startedEvent.Event
 Jumpscare.Ended = endedEvent.Event
 
-local ui = nil            -- la interfaz (se crea una sola vez y se reutiliza)
-local audio = nil         -- la cadena de audio (ídem)
-local current = nil       -- el susto que se está viendo: { id, priority }
+local ui = nil            -- the UI (created only once and reused)
+local audio = nil         -- the audio chain (same)
+local current = nil       -- the jumpscare currently shown: { id, priority }
 local lastEnd, lastPriority = -math.huge, 0
 local nextId = 0
-local imageFallback = {}  -- [ID] = miniatura que se usa si el ID no cargó como imagen
-local imageStatus = {}    -- [ID] = "pending" | "ok" | "failed" (ya comprobado con PreloadAsync)
+local imageFallback = {}  -- [ID] = thumbnail used if the ID didn't load as an image
+local imageStatus = {}    -- [ID] = "pending" | "ok" | "failed" (already checked with PreloadAsync)
 local rng = Random.new()
 
 local function lerp(a, b, k)
@@ -280,7 +280,7 @@ local function round(object)
 end
 
 ---------------------------------------------------------------------------
--- Cara de reserva (sin imagen ni modelo): hecha con marcos, no hace falta subir nada
+-- Fallback face (no image or model): made of frames, nothing needs to be uploaded
 ---------------------------------------------------------------------------
 local function buildFace(parent)
 	local face = make("Frame", {
@@ -322,7 +322,7 @@ local function buildFace(parent)
 			BorderSizePixel = 0,
 		}, head)
 		round(socket)
-		-- Pupila diminuta que brilla: tres círculos, del halo al punto blanco
+		-- Tiny glowing pupil: three circles, from the halo to the white dot
 		for layer, spec in ipairs({ { 0.34, 0.48, 0.82 }, { 0.2, 0.28, 0.55 }, { 0.09, 0.13, 0 } }) do
 			local dot = make("Frame", {
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -334,7 +334,7 @@ local function buildFace(parent)
 			}, socket)
 			round(dot)
 		end
-		for i = 1, 2 do -- regueros oscuros bajo los ojos
+		for i = 1, 2 do -- dark streaks under the eyes
 			make("Frame", {
 				AnchorPoint = Vector2.new(0.5, 0),
 				Position = UDim2.fromScale(0.5 + side * 0.19 + (i - 1.5) * 0.05, 0.47),
@@ -386,7 +386,7 @@ local function buildFace(parent)
 		}, mouth)
 	end
 
-	-- Mechones de pelo negro que caen sobre la cara (las puntas se difuminan)
+	-- Strands of black hair falling over the face (the tips fade out)
 	local hairRng = Random.new(13)
 	local hairFade = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0),
@@ -412,7 +412,7 @@ local function buildFace(parent)
 end
 
 ---------------------------------------------------------------------------
--- Interfaz (por encima de todo: DisplayOrder 1000)
+-- UI (above everything: DisplayOrder 1000)
 ---------------------------------------------------------------------------
 local function edge(parent, position, size, rotation)
 	local frame = make("Frame", {
@@ -439,13 +439,13 @@ local function ensureGui()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Enabled = false,
 	}, playerGui)
-	gui.ScreenInsets = Enum.ScreenInsets.None -- toda la pantalla, también la barra de arriba y la muesca
+	gui.ScreenInsets = Enum.ScreenInsets.None -- the whole screen, including the top bar and the notch
 
 	local backdrop = make("Frame", {
 		Name = "Backdrop", Size = full, BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 1,
 	}, gui)
 
-	-- Escenario: lo que se mueve, gira y crece (imagen, cara o criatura)
+	-- Stage: what moves, spins and grows (image, face or creature)
 	local stage = make("Frame", {
 		Name = "Stage",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -458,7 +458,7 @@ local function ensureGui()
 	local image = make("ImageLabel", {
 		Name = "Image", Size = full, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop, ZIndex = 1,
 	}, stage)
-	-- Dos copias teñidas y desplazadas: el desdoblamiento de color de una señal rota
+	-- Two tinted, offset copies: the color split of a broken signal
 	local ghostRed = make("ImageLabel", {
 		Name = "GhostRed", Size = full, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop,
 		ImageColor3 = rgb(255, 30, 30), ImageTransparency = 0.6, ZIndex = 2,
@@ -478,7 +478,7 @@ local function ensureGui()
 		ZIndex = 1,
 	}, stage)
 
-	-- Cortes: franjas de la imagen desplazadas de lado (fuera del escenario, sin girar)
+	-- Glitches: strips of the image shifted sideways (outside the stage, not rotated)
 	local tearLayer = make("Frame", { Name = "Tears", Size = full, BackgroundTransparency = 1, ZIndex = 3 }, gui)
 	local tears = {}
 	for i = 1, 3 do
@@ -496,7 +496,7 @@ local function ensureGui()
 		tears[i] = { band = band, slice = slice }
 	end
 
-	-- Estática: rayas finas
+	-- Static: thin lines
 	local lineLayer = make("Frame", { Name = "Static", Size = full, BackgroundTransparency = 1, ZIndex = 4 }, gui)
 	local lines = {}
 	for i = 1, 8 do
@@ -548,8 +548,8 @@ local function ensureGui()
 end
 
 ---------------------------------------------------------------------------
--- Audio: AudioPlayer -> Distorsión -> altavoz del jugador (2D)
--- Un AudioPlayer por sonido, creado al empezar: ya está cargado cuando hace falta
+-- Audio: AudioPlayer -> Distortion -> player's speaker (2D)
+-- One AudioPlayer per sound, created at startup: already loaded when needed
 ---------------------------------------------------------------------------
 local function wire(source, target, parent)
 	local link = Instance.new("Wire")
@@ -589,10 +589,10 @@ local function getAudioPlayer(content, distorted)
 end
 
 local screamToken = 0
-local activeScream = nil  -- el AudioPlayer del grito que suena ahora
-local activeFade = nil    -- su fundido de salida, si ya empezó
+local activeScream = nil  -- the AudioPlayer of the scream playing now
+local activeFade = nil    -- its fade-out, if it already started
 
--- Corta el grito que esté sonando, aunque sea de otro susto y con otro sonido
+-- Cuts the scream that is playing, even if it belongs to another jumpscare with another sound
 local function stopScream()
 	screamToken += 1
 	if activeFade then
@@ -606,7 +606,7 @@ local function stopScream()
 end
 
 local function playSounds(p)
-	stopScream() -- nunca dos gritos a la vez
+	stopScream() -- never two screams at once
 	local token = screamToken
 	local scream = toContent(p.SoundId)
 	if scream ~= "" then
@@ -623,7 +623,7 @@ local function playSounds(p)
 		if p.SoundDuration > 0 then
 			task.delay(p.SoundDuration, function()
 				if token ~= screamToken then
-					return -- ya empezó otro grito: no se toca
+					return -- another scream already started: leave it alone
 				end
 				local fade = TweenService:Create(audioPlayer, TweenInfo.new(0.25), { Volume = 0 })
 				activeFade = fade
@@ -649,9 +649,9 @@ local function playSounds(p)
 end
 
 ---------------------------------------------------------------------------
--- Sacudida de cámara sin desviarla: antes de que la cámara se mueva se quita
--- la sacudida del frame anterior, y después de moverse se pone la nueva.
--- Así no se acumula ni pelea con la cámara en primera persona ni con la linterna.
+-- Camera shake without drifting: before the camera moves, the previous frame's shake
+-- is removed, and after it moves, the new one is applied.
+-- That way it doesn't accumulate or fight the first-person camera or the flashlight.
 ---------------------------------------------------------------------------
 local SHAKE_UNDO = "JumpscareShakeUndo"
 local SHAKE_APPLY = "JumpscareShakeApply"
@@ -700,12 +700,12 @@ local function stopShake()
 	end
 	shakeBound = false
 	RunService:UnbindFromRenderStep(SHAKE_APPLY)
-	undoShake() -- deja la cámara exactamente donde estaba
+	undoShake() -- leaves the camera exactly where it was
 	RunService:UnbindFromRenderStep(SHAKE_UNDO)
 end
 
 ---------------------------------------------------------------------------
--- Criatura en 3D (si no hay imagen y se pasó un Model)
+-- Creature in 3D (if there is no image and a Model was passed)
 ---------------------------------------------------------------------------
 local function showModel(view, model)
 	view:ClearAllChildren()
@@ -720,7 +720,7 @@ local function showModel(view, model)
 	end
 	for _, object in ipairs(copy:GetDescendants()) do
 		if object:IsA("Sound") or object:IsA("AudioPlayer") or object:IsA("LuaSourceContainer") then
-			object:Destroy() -- en la copia sobran sonidos y scripts
+			object:Destroy() -- sounds and scripts aren't needed in the copy
 		end
 	end
 	local focus = copy:FindFirstChild("Head", true) or copy.PrimaryPart
@@ -728,7 +728,7 @@ local function showModel(view, model)
 		copy:Destroy()
 		return false
 	end
-	-- La cara mira hacia sus partes brillantes (los ojos), si las tiene
+	-- The face looks toward its glowing parts (the eyes), if it has any
 	local center = focus.Position
 	local front = focus.CFrame.LookVector
 	local eyes, count = Vector3.zero, 0
@@ -760,8 +760,8 @@ local function showModel(view, model)
 	return true
 end
 
--- Comprueba con PreloadAsync que unas imágenes cargan (y las deja en memoria). Si un ID no
--- es una imagen (suele ser el ID de un Decal), se usa su miniatura. Espera hasta acabar.
+-- Checks with PreloadAsync that some images load (and keeps them in memory). If an ID isn't
+-- an image (usually a Decal ID), its thumbnail is used. Waits until done.
 local function checkImages(list)
 	local pending = {}
 	for _, content in ipairs(list) do
@@ -783,8 +783,8 @@ local function checkImages(list)
 			imageStatus[content] = "failed"
 			local assetId = content:match("^rbxassetid://(%d+)$")
 			if assetId then
-				-- Suele pasar al pegar el ID de un Decal en vez del de su imagen:
-				-- se usa su miniatura (se ve, aunque con menos detalle)
+				-- Usually happens when pasting a Decal ID instead of its image ID:
+				-- its thumbnail is used (visible, though with less detail)
 				local thumbnail = ("rbxthumb://type=Asset&id=%s&w=420&h=420"):format(assetId)
 				imageFallback[content] = thumbnail
 				table.insert(thumbnails, thumbnail)
@@ -808,9 +808,9 @@ local function checkImages(list)
 	end
 end
 
--- La imagen que se puede mostrar ya ("" = ninguna: se ve la criatura o la cara de reserva).
--- Un ID que no se había comprobado (por ejemplo, pasado al lanzar el susto) se comprueba
--- aquí, esperando como mucho 0,2 s.
+-- The image that can be shown right now ("" = none: the creature or the fallback face is shown).
+-- An ID that wasn't checked yet (for example, passed when triggering the jumpscare) is checked
+-- here, waiting at most 0.2 s.
 local function resolveImage(value)
 	local content = toContent(value)
 	if content == "" then
@@ -830,7 +830,7 @@ local function resolveImage(value)
 end
 
 ---------------------------------------------------------------------------
--- El susto, frame a frame
+-- The jumpscare, frame by frame
 ---------------------------------------------------------------------------
 local function setTears(visible)
 	for _, tear in ipairs(ui.tears) do
@@ -841,10 +841,10 @@ end
 local function run(id, p, profileName, fx)
 	local u = ensureGui()
 
-	-- Qué se ve: la imagen, la criatura en 3D o la cara de reserva
+	-- What is shown: the image, the creature in 3D or the fallback face
 	local imageContent = resolveImage(p.ImageId)
 	if not current or current.id ~= id then
-		return -- mientras se comprobaba la imagen llegó otro susto más importante
+		return -- while the image was being checked, a more important jumpscare arrived
 	end
 	local mode = "face"
 	if imageContent ~= "" then
@@ -883,7 +883,7 @@ local function run(id, p, profileName, fx)
 		tear.band.Visible = false
 	end
 
-	-- Texto ({criatura} = el nombre de la criatura)
+	-- Text ({criatura} = the creature's name)
 	local creatureName = p.Name or (Config.Creature and Config.Creature.DisplayName) or ""
 	local text = p.Text:gsub("{criatura}", function()
 		return string.upper(creatureName)
@@ -893,7 +893,7 @@ local function run(id, p, profileName, fx)
 	u.caption.TextTransparency = 0
 	u.caption.TextStrokeTransparency = 0
 
-	-- Estado inicial
+	-- Initial state
 	u.stage.Visible = true
 	u.stage.Position = UDim2.fromScale(0.5, 0.5)
 	u.stage.Rotation = 0
@@ -908,7 +908,7 @@ local function run(id, p, profileName, fx)
 		line.Visible = false
 	end
 
-	-- Efectos en tu cámara (solo en tu pantalla; se borran al terminar)
+	-- Effects on your camera (only on your screen; removed at the end)
 	local camera = workspace.CurrentCamera
 	fx.color = make("ColorCorrectionEffect", {
 		Name = "JumpscareColor", TintColor = rgb(255, 160, 160), Contrast = 0.25, Saturation = -0.35,
@@ -938,7 +938,7 @@ local function run(id, p, profileName, fx)
 	while true do
 		RunService.PreRender:Wait()
 		if not current or current.id ~= id then
-			return -- otro susto más importante ha tomado el relevo
+			return -- another, more important jumpscare took over
 		end
 		local t = os.clock() - start
 		if t >= duration + after then
@@ -948,7 +948,7 @@ local function run(id, p, profileName, fx)
 		local unit = math.min(viewport.X, viewport.Y)
 
 		if t < duration then
-			-- 1) Se te echa encima: crece de golpe, rebota y se sigue acercando
+			-- 1) It lunges at you: grows suddenly, bounces and keeps getting closer
 			local scale
 			if t < 0.08 then
 				scale = lerp(0.4, 1.22, outQuad(t / 0.08))
@@ -957,13 +957,13 @@ local function run(id, p, profileName, fx)
 			else
 				scale = 1.08 + 0.08 * math.clamp((t - 0.22) / math.max(duration - 0.22, 0.01), 0, 1)
 			end
-			-- Fuerza de la sacudida: máxima al principio, luego algo menos
+			-- Shake strength: maximum at the start, then somewhat less
 			local strength = 1
 			if t > 0.35 then
 				strength = lerp(1, 0.45, math.clamp((t - 0.35) / math.max(duration - 0.35, 0.01), 0, 1))
 			end
 
-			-- 2) Ráfagas de distorsión: cortes, desdoblamiento y algún parpadeo
+			-- 2) Bursts of distortion: glitches, color split and the occasional flicker
 			if glitch > 0 and t >= nextGlitch then
 				glitchUntil = t + rng:NextNumber(0.035, 0.09)
 				nextGlitch = t + rng:NextNumber(0.1, 0.32) / glitch
@@ -992,7 +992,7 @@ local function run(id, p, profileName, fx)
 				setTears(glitching)
 			end
 
-			-- 3) Sacudida de la imagen (en píxeles, igual en PC que en móvil)
+			-- 3) Image shake (in pixels, the same on PC and mobile)
 			local amplitude = unit * 0.028 * intensity * strength * (glitching and 1.8 or 1)
 			local ox = (math.noise(t * 28, seed) * 2 + rng:NextNumber(-0.25, 0.25)) * amplitude
 			local oy = (math.noise(seed, t * 28) * 2 + rng:NextNumber(-0.25, 0.25)) * amplitude
@@ -1010,7 +1010,7 @@ local function run(id, p, profileName, fx)
 				u.ghostCyan.ImageTransparency = glitching and 0.45 or 0.68
 			end
 
-			-- Estática
+			-- Static
 			local staticChance = glitching and 1 or 0.25 * glitch
 			for _, line in ipairs(u.lines) do
 				local show = rng:NextNumber() < staticChance
@@ -1022,7 +1022,7 @@ local function run(id, p, profileName, fx)
 				end
 			end
 
-			-- 4) Destellos: uno al aparecer y dos breves después (como mucho 3)
+			-- 4) Flashes: one when it appears and two brief ones afterwards (at most 3)
 			local flashTransparency = 1
 			if p.Flashes then
 				if t < 0.045 then
@@ -1038,7 +1038,7 @@ local function run(id, p, profileName, fx)
 			end
 			u.flash.BackgroundTransparency = flashTransparency
 
-			-- 5) Pantalla roja que late (suave: la cara se tiene que ver bien)
+			-- 5) Pulsing red screen (soft: the face has to stay clearly visible)
 			if p.RedScreen then
 				local pulse = math.sin(t * 24)
 				u.red.BackgroundTransparency = 0.76 + 0.1 * pulse - (glitching and 0.1 or 0)
@@ -1055,8 +1055,8 @@ local function run(id, p, profileName, fx)
 
 			shakeAmount = p.CameraShake and intensity * strength or 0
 		else
-			-- 6) Desaparece de golpe: un instante de negro y vuelve tu vista,
-			--    todavía roja, borrosa y temblando
+			-- 6) It vanishes abruptly: a moment of black and your view returns,
+			--    still red, blurry and shaking
 			if not cut then
 				cut = true
 				u.stage.Visible = false
@@ -1085,7 +1085,7 @@ local function run(id, p, profileName, fx)
 	end
 end
 
--- Recoge todo: también si algo falló a mitad (la pantalla nunca se queda tapada)
+-- Cleans everything up: also if something failed halfway (the screen is never left covered)
 local function cleanup(id, fx, profileName, priority)
 	if fx.color then
 		fx.color:Destroy()
@@ -1094,7 +1094,7 @@ local function cleanup(id, fx, profileName, priority)
 		fx.blur:Destroy()
 	end
 	if not current or current.id ~= id then
-		return -- el relevo es de otro susto
+		return -- the takeover belongs to another jumpscare
 	end
 	current = nil
 	lastEnd, lastPriority = os.clock(), priority
@@ -1109,7 +1109,7 @@ local function cleanup(id, fx, profileName, priority)
 end
 
 ---------------------------------------------------------------------------
--- API del cliente
+-- Client API
 ---------------------------------------------------------------------------
 function Jumpscare.Play(profileName, overrides)
 	local p = resolve(profileName, overrides)
@@ -1118,10 +1118,10 @@ function Jumpscare.Play(profileName, overrides)
 	end
 	if current then
 		if p.Priority <= current.priority then
-			return true -- ya hay uno en pantalla: no se repite ni se amontona
+			return true -- one is already on screen: it isn't repeated or stacked
 		end
 	elseif p.Priority <= lastPriority and os.clock() - lastEnd < p.ClientCooldown then
-		return true -- acaba de terminar uno igual
+		return true -- an identical one just finished
 	end
 	nextId += 1
 	local id = nextId
@@ -1141,8 +1141,8 @@ function Jumpscare.IsPlaying()
 	return current ~= nil
 end
 
--- Prepara la interfaz y carga de antemano imágenes y sonidos de todos los sustos,
--- para que salgan al instante. La llama JumpscareClient al empezar (tarda un poco).
+-- Prepares the UI and preloads the images and sounds of every jumpscare,
+-- so they appear instantly. Called by JumpscareClient at startup (takes a moment).
 function Jumpscare.Preload()
 	ensureGui()
 	ensureAudio()

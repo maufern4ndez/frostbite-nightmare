@@ -148,65 +148,65 @@ GameConfig.Darkness = {
 }
 
 ---------------------------------------------------------------------------
--- JUMPSCARES (sustos a pantalla completa). Los dibuja ReplicatedStorage > Jumpscare.
+-- JUMPSCARES (full-screen scares). Drawn by ReplicatedStorage > Jumpscare.
 ---------------------------------------------------------------------------
 GameConfig.Jumpscare = {
-	Enabled = true,                 -- false = vuelven los sustos sencillos de antes
+	Enabled = true,                 -- false = the old simple jumpscares come back
 
-	-- IMAGEN: ID de una imagen subida a Roblox: "rbxassetid://123456" o solo el número.
-	-- "" = sin imagen: se ve la criatura en 3D o, si no hay, una cara de reserva.
-	-- Ojo: tiene que ser el ID de la IMAGEN (Asset Manager > Images > Copy ID), no el del Decal.
+	-- IMAGE: ID of an image uploaded to Roblox: "rbxassetid://123456" or just the number.
+	-- "" = no image: the creature is shown in 3D or, if there is none, a fallback face.
+	-- Note: it must be the IMAGE ID (Asset Manager > Images > Copy ID), not the Decal's.
 	ImageId = "",
-	ImageScaleType = "Crop",        -- "Crop" = llena la pantalla (recorta bordes) · "Fit" = se ve entera
+	ImageScaleType = "Crop",        -- "Crop" = fills the screen (crops the edges) · "Fit" = shown whole
 
-	-- GRITO
+	-- SCREAM
 	SoundId = "rbxassetid://116969678101231",
-	Volume = 1.6,                   -- 0 a 10
-	PlaybackSpeed = 1,              -- tono: menos de 1 = más grave y lento
-	SoundStart = 0,                 -- segundo del audio en el que empieza (para saltar un silencio inicial)
-	SoundDuration = 2,              -- segundos que suena; al final se apaga rápido (0 = entero)
-	SoundDistortion = 0.3,          -- 0 a 1: lo ensucia y lo hace más áspero
+	Volume = 1.6,                   -- 0 to 10
+	PlaybackSpeed = 1,              -- pitch: below 1 = deeper and slower
+	SoundStart = 0,                 -- second of the audio where it starts (to skip initial silence)
+	SoundDuration = 2,              -- seconds it plays; at the end it fades out quickly (0 = whole)
+	SoundDistortion = 0.3,          -- 0 to 1: makes it dirtier and harsher
 
-	-- GOLPE GRAVE que suena a la vez que el grito ("" = ninguno)
+	-- LOW THUD played together with the scream ("" = none)
 	StingSoundId = "rbxasset://sounds/impact_explosion_03.mp3",
 	StingVolume = 1.2,
 	StingPlaybackSpeed = 0.55,
 
-	-- DURACIÓN Y EFECTOS
-	Duration = 1.3,                 -- segundos que se ve la imagen; luego desaparece de golpe
-	Aftershock = 0.7,               -- segundos de pantalla roja, borrosa y temblando después
-	ShakeIntensity = 1,             -- sacudida de la imagen (0 = quieta)
-	CameraShake = true,             -- también tiembla tu cámara
-	Glitch = 0.6,                   -- 0 a 1: cortes, rayas y desdoblamiento de color
-	RedScreen = true,               -- pantalla roja que late
-	Flashes = true,                 -- false = sin destellos blancos ni parpadeos (personas sensibles a la luz)
-	Text = "",                      -- texto en pantalla. {criatura} = el nombre de la criatura
+	-- DURATION AND EFFECTS
+	Duration = 1.3,                 -- seconds the image is shown; then it vanishes abruptly
+	Aftershock = 0.7,               -- seconds of red, blurry, shaking screen afterwards
+	ShakeIntensity = 1,             -- image shake (0 = still)
+	CameraShake = true,             -- your camera shakes too
+	Glitch = 0.6,                   -- 0 to 1: glitches, lines and color split
+	RedScreen = true,               -- pulsing red screen
+	Flashes = true,                 -- false = no white flashes or flickering (for light-sensitive people)
+	Text = "",                      -- on-screen text. {criatura} = the creature's name
 
-	-- REGLAS
-	Priority = 1,                   -- un susto con más prioridad corta al que se esté viendo
-	ServerCooldown = 2,             -- segundos mínimos entre dos sustos del servidor al mismo jugador
-	ClientCooldown = 0.5,           -- y entre dos sustos seguidos en la misma pantalla
+	-- RULES
+	Priority = 1,                   -- a higher-priority jumpscare cuts off the one being shown
+	ServerCooldown = 2,             -- minimum seconds between two server jumpscares to the same player
+	ClientCooldown = 0.5,           -- and between two consecutive jumpscares on the same screen
 
-	-- PRUEBA EN STUDIO: con el juego en marcha, pulsa esta tecla (solo funciona en Studio)
+	-- STUDIO TEST: with the game running, press this key (only works in Studio)
 	StudioTestKey = Enum.KeyCode.J,
 	StudioTestProfile = "Acechador",
 
-	-- CADA SUSTO puede cambiar cualquiera de los valores de arriba; lo que no ponga,
-	-- lo toma de arriba. Para usar uno nuevo desde un script: Jumpscare.Play(jugador, "Nombre").
+	-- EACH JUMPSCARE can override any of the values above; whatever it doesn't set,
+	-- it takes from above. To use a new one from a script: Jumpscare.Play(player, "Name").
 	Profiles = {
-		Acechador = {               -- cuando te atrapa la criatura
+		Acechador = {               -- when the creature catches you
 			Text = "{criatura} TE HA ATRAPADO",
 			SoundId = "rbxassetid://111964193492156",
 			Priority = 3,
 		},
-		Musguero = {                -- El Musguero al verlo con la linterna
-			ImageId = "",           -- "" = nunca imagen: siempre su modelo en 3D
+		Musguero = {                -- The Musguero when you see it with the flashlight
+			ImageId = "",           -- "" = never an image: always its 3D model
 			Text = "EL MUSGUERO TE ATRAPÓ",
 			SoundId = "rbxassetid://113309977574893",
 			SoundStart = 0.45,
 			Priority = 3,
 		},
-		Trampa = {                  -- Parts con la etiqueta JumpscareTrigger
+		Trampa = {                  -- Parts with the JumpscareTrigger tag
 			Duration = 1.1,
 		},
 	},

@@ -1,16 +1,16 @@
 # Creature AI (The Stalker) · Dec 12, 2026
 
-Only **one script** changes: `ServerScriptService/CreatureServer.lua`. Everything else
+Only **one script** changes: `backend/ServerScriptService/CreatureServer.lua`. Everything else
 stays the same, including the jumpscare system (`CreatureClient`, `Jumpscare`,
 `JumpscareServer`, `JumpscareClient`, `MusgueroClient`) and `GameConfig`.
 
 ## How to install
 
 1. In Studio, open **ServerScriptService > CreatureServer**, press Ctrl+A and paste the
-   contents of `ServerScriptService/CreatureServer.lua`. Save (Ctrl+S).
+   contents of `backend/ServerScriptService/CreatureServer.lua`. Save (Ctrl+S).
 2. **Don't paste the whole GameConfig**: the jumpscare work added a `GameConfig.Jumpscare`
    block to it and you would lose it. The AI works without touching GameConfig.
-3. Copy of the previous script: `_backup_2026-12-12_antes_de_IA/ServerScriptService/CreatureServer.lua`
+3. Copy of the previous script: `backups/2026-12-12_before_creature_ai/ServerScriptService/CreatureServer.lua`
    (to roll back, paste it the same way).
 
 ## What it does now
