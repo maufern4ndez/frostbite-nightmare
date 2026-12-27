@@ -1,11 +1,13 @@
 # 🔦 Don't Run Out of Light
 
+### ▶️ Play it on Roblox: [roblox.com/games/138981227217778](https://www.roblox.com/games/138981227217778)
+
 A co-op horror game for Roblox, for 1 to 4 players, set in the abandoned **Hospital San
 Escarcha**. There is no power, your flashlight's battery keeps draining and something walks the
 corridors. Bring the power back, find the exit code in the hospital's dark basement and run.
 
-**Play it:** <https://www.roblox.com/games/138981227217778> (maturity: Moderate, ages 16+). On
-Roblox it is published in Spanish, as «🔦 NO TE QUEDES SIN LUZ [TERROR]».
+On Roblox it is published in Spanish, as «🔦 NO TE QUEDES SIN LUZ [TERROR]» (maturity: Moderate,
+ages 16+).
 
 > The in-game text (messages, signs, buttons, HUD) is in **Spanish**. Here it is quoted
 > «like this», with its meaning in English.
