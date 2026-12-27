@@ -12,10 +12,12 @@ that phase and a guide to what it added.
 | [Phase 5](phase-5/README.md) | Game Pass shop, plus the Dec 9 optimization pass | `NocheDeEscarcha_Pesadilla_fase5.rbxlx` |
 
 After phase 5 the work continued on the **latest place**, which is kept in the repository
-root (`NocheDeEscarcha_Pesadilla_fase5_optimizado.rbxlx`):
+root (now `NocheDeEscarcha_Pesadilla_fase6_hospital.rbxlx`):
 
 - Dec 12, 2026: new creature AI ([docs/guides/creature-ai.md](../docs/guides/creature-ai.md)).
 - Dec 12, 2026: jumpscare system ([docs/guides/jumpscares.md](../docs/guides/jumpscares.md)).
+- Dec 27, 2026: phase 6, the hospital, its maze, lives and the escape sequence
+  ([docs/guides/hospital.md](../docs/guides/hospital.md)).
 
 > The scripts in `backend/`, `frontend/` and `shared/` are always the **latest** version,
 > not the version of each phase. The exact scripts of each phase live inside its place.

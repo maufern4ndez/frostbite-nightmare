@@ -1,12 +1,14 @@
 --[[
-	MatchServer  ·  Script  ·  ServerScriptService  ·  Phase 2
+	MatchServer  ·  Script  ·  ServerScriptService  ·  Phase 6
 	Lobby rooms and the cycle of each match:
 	  · Walk into a room's colored area to join (max. 4) and walk out to leave.
 	  · «Estoy listo» (I'm ready) appears in the middle of the room (E, tap, or X on a
 	    gamepad). When someone is ready the countdown starts; if everyone is, 3 s.
 	  · When it reaches 0, the group enters its own copy of the building.
-	  · Escaping through the exit, going down or running out of time sends you back to
-	    the lobby.
+	  · If you go down and still have lives (GameConfig.Match.Lives) you come back inside the
+	    same match after a few seconds. Without lives, or when time runs out: the lobby.
+	  · Escaping: every client in the match gets EscapeStarted (EscapeClient shows the escape
+	    sequence) and, when it ends, the player returns to the lobby.
 	  · If the lobby or the map is missing when Play is pressed, it runs BuildPrototype
 	    itself.
 	Contract with the other scripts (attributes):
@@ -15,6 +17,8 @@
 	  · Map of each match (Workspace > Matches > Match_<id>): MatchId, ExitOpen,
 	    State ("starting" | "running" | "ended"), StartedAt and EndsAt
 	    (in workspace:GetServerTimeNow() time).
+	  · Player (phase 6): Lives (the ones left), Downed (waiting to come back into the match)
+	    and Escaping (watching the escape sequence; the creature can no longer touch them).
 	  · To kill a player (phase 4): Humanoid.Health = 0.
 	  · Everything that belongs to a match goes INSIDE its map: it is deleted with it.
 ]]
@@ -22,6 +26,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
 if (Config.Version or 1) < 2 or not Config.Lobby or not Config.Match then
@@ -29,6 +34,35 @@ if (Config.Version or 1) < 2 or not Config.Lobby or not Config.Match then
 end
 local LOBBY = Config.Lobby
 local MATCH = Config.Match
+local ESCAPE = Config.Escape or {}
+local LIVES = math.max(1, math.floor(MATCH.Lives or 1))
+local ESCAPE_MAX_SECONDS = 22 -- if a client never says it finished watching, it returns anyway
+
+-- The hospital has its own builder. It goes first so BuildPrototype only adds the lobby.
+local hospitalBuilder = nil
+do
+	local module = ServerStorage:FindFirstChild("BuildHospital")
+	if MATCH.MapName == "Hospital" and module and module:IsA("ModuleScript") then
+		local ok, result = pcall(function()
+			local builder = require(module)
+			local maps = ServerStorage:FindFirstChild("Maps")
+			if not maps then
+				maps = Instance.new("Folder")
+				maps.Name = "Maps"
+				maps.Parent = ServerStorage
+			end
+			if not maps:FindFirstChild("Hospital") then
+				builder.build().Parent = maps
+			end
+			return builder
+		end)
+		if ok then
+			hospitalBuilder = result
+		else
+			warn("[MatchServer] BuildHospital no pudo construir el hospital: " .. tostring(result))
+		end
+	end
+end
 
 -- If the lobby or the map is missing, they are built at startup with BuildPrototype (so it works
 -- even if you didn't run it from the Command Bar; whatever already exists is left alone)
@@ -68,6 +102,9 @@ end
 local flashlightRemotes = getOrCreate(ReplicatedStorage, "Folder", "FlashlightRemotes")
 local notifyRemote = getOrCreate(flashlightRemotes, "RemoteEvent", "FlashlightNotify")
 local matchesFolder = getOrCreate(workspace, "Folder", "Matches")
+local matchRemotes = getOrCreate(ReplicatedStorage, "Folder", "MatchRemotes")
+local escapeStarted = getOrCreate(matchRemotes, "RemoteEvent", "EscapeStarted")   -- server -> clients
+local escapeFinished = getOrCreate(matchRemotes, "RemoteEvent", "EscapeFinished") -- client -> server
 
 local lastNotify = {} -- [player] = time of the last message (so messages don't overlap)
 
@@ -348,6 +385,25 @@ local function applyExitState(map)
 		return
 	end
 	local open = map:GetAttribute("ExitOpen") == true
+	if door:GetAttribute("Rolls") == true then
+		-- Roller shutter: it goes up slowly, squealing. You can crawl under it before it finishes.
+		if open and not door:GetAttribute("Rolling") then
+			door:SetAttribute("Rolling", true)
+			local seconds = (Config.Mission and Config.Mission.ExitSeconds) or 9
+			local sound = Instance.new("Sound")
+			sound.SoundId = (Config.Sounds and Config.Sounds.Shutter) or ""
+			sound.Volume = 2.5
+			sound.RollOffMinDistance = 20
+			sound.RollOffMaxDistance = 260
+			sound.TimePosition = 2
+			sound.Parent = door
+			sound:Play()
+			TweenService:Create(door, TweenInfo.new(seconds, Enum.EasingStyle.Linear), {
+				CFrame = door.CFrame + Vector3.new(0, door.Size.Y - 0.7, 0),
+			}):Play()
+		end
+		return
+	end
 	door.CanCollide = not open
 	door.CanQuery = not open
 	door.CastShadow = not open -- when open it doesn't block the flashlights' light
@@ -375,6 +431,8 @@ local function returnToLobby(player)
 	end
 	player:SetAttribute("InMatch", false)
 	player:SetAttribute("MatchId", 0)
+	player:SetAttribute("Downed", false)
+	player:SetAttribute("Escaping", false)
 	returnCount = returnCount + 1
 	local offset = RETURN_OFFSETS[(returnCount - 1) % #RETURN_OFFSETS + 1]
 	task.spawn(function()
@@ -396,16 +454,25 @@ local function returnToLobby(player)
 	end)
 end
 
--- Removes a living player from the match (went down or left)
+-- Still part of the match: inside, about to come back or watching their escape
+local STILL_IN = { alive = true, down = true, escaping = true }
+
+-- Removes a player from the match (out of lives or left)
 local function removeFromMatch(match, player, status)
-	if match.ended or match.status[player] ~= "alive" then
+	if match.ended or not STILL_IN[match.status[player]] then
 		return
+	end
+	if status == "left" and match.status[player] == "escaping" then
+		status = "escaped" -- closed the game while watching their escape: they did get out
 	end
 	match.status[player] = status
 	busy[player] = nil
 	if player.Parent == Players and player:GetAttribute("MatchId") == match.id then
+		player:SetAttribute("Lives", 0)
 		player:SetAttribute("InMatch", false)
 		player:SetAttribute("MatchId", 0)
+		player:SetAttribute("Downed", false)
+		player:SetAttribute("Escaping", false)
 	end
 	if status == "dead" then
 		notify(player, "Has caído... Reaparecerás en el lobby.")
@@ -423,7 +490,7 @@ local function endMatch(match, reason)
 	local escaped, total = 0, 0
 	for _, status in pairs(match.status) do
 		total = total + 1
-		if status == "escaped" then
+		if status == "escaped" or status == "escaping" then
 			escaped = escaped + 1
 		end
 	end
@@ -437,7 +504,10 @@ local function endMatch(match, reason)
 	end
 
 	for player, status in pairs(match.status) do
-		if status == "alive" then
+		if status == "escaping" then
+			match.status[player] = "escaped"
+			returnToLobby(player)
+		elseif status == "alive" or status == "down" then
 			-- Was still inside: time ran out. The summary is their only message.
 			match.status[player] = "timeout"
 			returnToLobby(player)
@@ -469,21 +539,150 @@ local function checkEnd(match)
 		return
 	end
 	for _, status in pairs(match.status) do
-		if status == "alive" then
+		if STILL_IN[status] then
 			return
 		end
 	end
 	endMatch(match, "done")
 end
 
+---------------------------------------------------------------------------
+-- Lives: going down and coming back into the same match
+---------------------------------------------------------------------------
+local watchDeath -- below: every new character of a match is watched
+
+-- Where to come back: the RespawnPoints spot farthest from the creature (or a starting one)
+local function respawnCFrame(match)
+	local map = match.map
+	local points = map:FindFirstChild("RespawnPoints") or map:FindFirstChild("PlayerSpawns")
+	local creature = map:FindFirstChild("Acechador")
+	local danger = creature and creature.PrimaryPart and creature.PrimaryPart.Position
+	local best, bestDistance = map:GetPivot(), -1
+	for _, point in ipairs(points and points:GetChildren() or {}) do
+		if point:IsA("BasePart") then
+			local distance = danger and (point.Position - danger).Magnitude or math.random()
+			if distance > bestDistance then
+				best, bestDistance = point.CFrame, distance
+			end
+		end
+	end
+	return best + Vector3.new(0, 3, 0)
+end
+
+local function revive(match, player, oldCharacter)
+	local deadline = os.clock() + Players.RespawnTime + 12
+	local character, humanoid
+	repeat
+		task.wait(0.1)
+		character, humanoid = player.Character, getHumanoid(player)
+	until match.ended or match.status[player] ~= "down" or os.clock() > deadline
+		or (character ~= oldCharacter and humanoid and humanoid.Health > 0 and getRoot(player)
+			and character:IsDescendantOf(workspace))
+	if match.ended or match.status[player] ~= "down" then
+		return
+	end
+	if not (character and character ~= oldCharacter and humanoid and humanoid.Health > 0 and getRoot(player)) then
+		removeFromMatch(match, player, "dead")
+		checkEnd(match)
+		return
+	end
+	task.wait(0.15) -- let the engine finish placing the new character in the lobby
+	local target = respawnCFrame(match)
+	pcall(function()
+		player:RequestStreamAroundAsync(target.Position, 3)
+	end)
+	if match.ended or match.status[player] ~= "down" or player.Character ~= character then
+		if match.status[player] == "down" and not match.ended then
+			removeFromMatch(match, player, "dead")
+			checkEnd(match)
+		end
+		return
+	end
+	character:PivotTo(target)
+	match.characters[player] = character
+	match.status[player] = "alive"
+	watchDeath(match, player, humanoid)
+	player:SetAttribute("InMatch", true)
+	player:SetAttribute("Downed", false)
+	local lives = match.lives[player]
+	notify(player, lives == 1 and "Última vida. No te dejes ver." or ("Te quedan " .. lives .. " vidas"))
+end
+
+-- Went down: comes back if they have lives left; otherwise they are out
+local function goDown(match, player)
+	if match.ended or match.status[player] ~= "alive" then
+		return
+	end
+	local lives = (match.lives[player] or 1) - 1
+	match.lives[player] = lives
+	if lives <= 0 then
+		removeFromMatch(match, player, "dead")
+		checkEnd(match)
+		return
+	end
+	match.status[player] = "down"
+	player:SetAttribute("Lives", lives)
+	player:SetAttribute("Downed", true)
+	player:SetAttribute("InMatch", false) -- drops the fuses and the creature forgets them
+	task.spawn(revive, match, player, match.characters[player])
+end
+
+function watchDeath(match, player, humanoid)
+	table.insert(match.connections, humanoid.Died:Connect(function()
+		goDown(match, player)
+	end))
+end
+
+---------------------------------------------------------------------------
+-- Escaping
+---------------------------------------------------------------------------
+local function finishEscape(match, player)
+	if match.status[player] ~= "escaping" then
+		return
+	end
+	match.status[player] = "escaped"
+	returnToLobby(player)
+	checkEnd(match)
+end
+
 local function escape(match, player)
 	if match.ended or match.status[player] ~= "alive" then
 		return
 	end
-	match.status[player] = "escaped"
-	notify(player, "¡Has escapado!")
-	returnToLobby(player)
+	if ESCAPE.Cinematic == false then
+		match.status[player] = "escaped"
+		notify(player, "¡Has escapado!")
+		returnToLobby(player)
+		return
+	end
+	match.status[player] = "escaping"
+	match.escapeTime[player] = os.clock()
+	player:SetAttribute("Escaping", true)
+	player:SetAttribute("InMatch", false) -- safe: the creature can no longer catch them
+	local info = {
+		Seconds = math.floor(os.clock() - match.startTime),
+		Lives = match.lives[player] or 1,
+		MaxLives = LIVES,
+	}
+	for member, status in pairs(match.status) do
+		if member.Parent == Players and (STILL_IN[status] or member == player) then
+			escapeStarted:FireClient(member, player, match.map, info)
+			if member ~= player then
+				notify(member, player.DisplayName .. " ha llegado a la salida")
+			end
+		end
+	end
+	task.delay(ESCAPE_MAX_SECONDS, finishEscape, match, player)
 end
+
+escapeFinished.OnServerEvent:Connect(function(player)
+	for _, match in pairs(matches) do
+		if match.status[player] == "escaping" and os.clock() - match.escapeTime[player] > 1.5 then
+			finishEscape(match, player)
+			return
+		end
+	end
+end)
 
 local function startMatch(members, context)
 	local maps = ServerStorage:FindFirstChild("Maps")
@@ -507,13 +706,21 @@ local function startMatch(members, context)
 	map:SetAttribute("State", "starting")
 	map:SetAttribute("ExitOpen", MATCH.ExitOpenAtStart)
 	map:PivotTo(CFrame.new(MATCH.SlotOrigin + Vector3.new((slot - 1) * MATCH.SlotSpacing, 0, 0)))
+	if hospitalBuilder then
+		local ok, err = pcall(hospitalBuilder.populate, map) -- a different maze every time
+		if not ok then
+			warn("[MatchServer] No se pudo generar el laberinto: " .. tostring(err))
+		end
+	end
 	map.Parent = matchesFolder
 
 	local match = {
 		id = id,
 		slot = slot,
 		map = map,
-		status = {},       -- [player] = "alive" | "escaped" | "dead" | "left" | "timeout"
+		status = {},       -- [player] = "alive" | "down" | "escaping" | "escaped" | "dead" | "left" | "timeout"
+		lives = {},        -- [player] = lives left
+		escapeTime = {},   -- [player] = when they reached the exit
 		characters = {},   -- [player] = character they entered with
 		connections = {},
 		startTime = os.clock(),
@@ -569,12 +776,13 @@ local function startMatch(members, context)
 		if ok then
 			match.status[member] = "alive"
 			match.characters[member] = character
+			match.lives[member] = LIVES
+			member:SetAttribute("Lives", LIVES)
+			member:SetAttribute("Downed", false)
+			member:SetAttribute("Escaping", false)
 			member:SetAttribute("MatchId", id)
 			member:SetAttribute("InMatch", true)
-			table.insert(match.connections, humanoid.Died:Connect(function()
-				removeFromMatch(match, member, "dead")
-				checkEnd(match)
-			end))
+			watchDeath(match, member, humanoid)
 			notify(member, "Encontrad la salida")
 			placed = placed + 1
 		else
@@ -625,8 +833,10 @@ local function validateMembers(match)
 			if player.Parent ~= Players or player:GetAttribute("MatchId") ~= match.id then
 				removeFromMatch(match, player, "left")
 			elseif player.Character ~= match.characters[player] or not humanoid or humanoid.Health <= 0 then
-				removeFromMatch(match, player, "dead")
+				goDown(match, player)
 			end
+		elseif STILL_IN[status] and player.Parent ~= Players then
+			removeFromMatch(match, player, "left")
 		end
 	end
 end
@@ -639,6 +849,9 @@ local function onPlayerAdded(player)
 	player:SetAttribute("MatchId", 0)
 	player:SetAttribute("RoomId", "")
 	player:SetAttribute("Ready", false)
+	player:SetAttribute("Lives", 0)
+	player:SetAttribute("Downed", false)
+	player:SetAttribute("Escaping", false)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -653,7 +866,7 @@ Players.PlayerRemoving:Connect(function(player)
 	lastFullWarning[player] = nil
 	lastNotify[player] = nil
 	for _, match in pairs(matches) do
-		if match.status[player] == "alive" then
+		if STILL_IN[match.status[player]] then
 			removeFromMatch(match, player, "left")
 			checkEnd(match)
 		end

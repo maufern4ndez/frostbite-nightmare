@@ -15,7 +15,11 @@ local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 
 local player = Players.LocalPlayer
-local isTouch = UserInputService.TouchEnabled
+
+-- What the player is using right now: a laptop with a touch screen is not a phone
+local function usesTouch()
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
 
 ---------------------------------------------------------------------------
 -- First person
@@ -142,7 +146,7 @@ local crosshairGui = Instance.new("ScreenGui")
 crosshairGui.Name = "Crosshair"
 crosshairGui.IgnoreGuiInset = true
 crosshairGui.ResetOnSpawn = false
-crosshairGui.Enabled = not isTouch
+crosshairGui.Enabled = not usesTouch()
 crosshairGui.Parent = playerGui
 
 local dot = Instance.new("Frame")
@@ -155,28 +159,37 @@ dot.BorderSizePixel = 0
 dot.Parent = crosshairGui
 addCorner(dot, UDim.new(1, 0))
 
--- Touch button (touch screens only), above the jump button
-local touchButton = nil
-if isTouch then
-	touchButton = Instance.new("TextButton")
-	touchButton.Name = "FlashlightButton"
-	touchButton.AnchorPoint = Vector2.new(1, 1)
-	touchButton.Position = UDim2.new(1, -36, 1, -230)
-	touchButton.Size = UDim2.fromOffset(80, 80)
-	touchButton.BackgroundTransparency = 0.2
-	touchButton.Font = Enum.Font.GothamBold
-	touchButton.TextSize = 16
-	touchButton.Text = "LUZ"
-	touchButton.Parent = hud
-	addCorner(touchButton, UDim.new(1, 0))
+-- Touch button (only while playing with touch), above the jump button
+local touchButton = Instance.new("TextButton")
+touchButton.Name = "FlashlightButton"
+touchButton.AnchorPoint = Vector2.new(1, 1)
+touchButton.Size = UDim2.fromOffset(80, 80)
+touchButton.BackgroundTransparency = 0.2
+touchButton.Font = Enum.Font.GothamBold
+touchButton.TextSize = 16
+touchButton.Text = "LUZ"
+touchButton.Visible = usesTouch()
+touchButton.Parent = hud
+addCorner(touchButton, UDim.new(1, 0))
 
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Thickness = 2
-	stroke.Color = Color3.fromRGB(255, 240, 210)
-	stroke.Transparency = 0.4
-	stroke.Parent = touchButton
+local touchStroke = Instance.new("UIStroke")
+touchStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+touchStroke.Thickness = 2
+touchStroke.Color = Color3.fromRGB(255, 240, 210)
+touchStroke.Transparency = 0.4
+touchStroke.Parent = touchButton
+
+-- Roblox's jump button is smaller on phones, so this one goes lower: higher up it would cover
+-- the objective
+local function placeTouchButton()
+	local camera = workspace.CurrentCamera
+	local view = camera and camera.ViewportSize or Vector2.new(1920, 1080)
+	touchButton.Position = UDim2.new(1, -36, 1, math.min(view.X, view.Y) <= 500 and -110 or -230)
 end
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placeTouchButton)
+end
+placeTouchButton()
 
 local function readBattery()
 	local max = player:GetAttribute("BatteryMax") or FL.BaseBatterySeconds
@@ -196,8 +209,10 @@ local function updateHud()
 	if player:GetAttribute("HasExtendedBattery") then
 		title = "LINTERNA+"
 	end
-	if not isTouch then
-		title = title .. "  [F]"
+	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		title = title .. "  [" .. FL.ToggleKey.Name .. "]"
+	elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		title = title .. "  [" .. FL.ToggleGamepadButton.Name:gsub("Button", "") .. "]"
 	end
 	titleLabel.Text = title
 	valueLabel.Text = math.floor(fraction * 100 + 0.5) .. "%  ·  " .. math.ceil(battery) .. " s"
@@ -211,14 +226,12 @@ local function updateHud()
 		barFill.BackgroundColor3 = Color3.fromRGB(150, 140, 110)
 	end
 
-	if touchButton then
-		if on then
-			touchButton.BackgroundColor3 = Color3.fromRGB(255, 232, 170)
-			touchButton.TextColor3 = Color3.fromRGB(20, 20, 20)
-		else
-			touchButton.BackgroundColor3 = Color3.fromRGB(25, 25, 28)
-			touchButton.TextColor3 = Color3.fromRGB(230, 230, 230)
-		end
+	if on then
+		touchButton.BackgroundColor3 = Color3.fromRGB(255, 232, 170)
+		touchButton.TextColor3 = Color3.fromRGB(20, 20, 20)
+	else
+		touchButton.BackgroundColor3 = Color3.fromRGB(25, 25, 28)
+		touchButton.TextColor3 = Color3.fromRGB(230, 230, 230)
 	end
 end
 
@@ -274,9 +287,7 @@ ContextActionService:BindAction("ToggleFlashlight", function(_, inputState)
 	return Enum.ContextActionResult.Sink
 end, false, FL.ToggleKey, FL.ToggleGamepadButton)
 
-if touchButton then
-	touchButton.Activated:Connect(requestToggle)
-end
+touchButton.Activated:Connect(requestToggle)
 
 notifyRemote.OnClientEvent:Connect(showToast)
 
@@ -294,6 +305,11 @@ player.AttributeChanged:Connect(function(attribute)
 			playClick(0.6) -- it turned off by itself due to lack of battery
 		end
 	end
+	updateHud()
+end)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+	crosshairGui.Enabled = not usesTouch()
+	touchButton.Visible = usesTouch()
 	updateHud()
 end)
 updateHud()

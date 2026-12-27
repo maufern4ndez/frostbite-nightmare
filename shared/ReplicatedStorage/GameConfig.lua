@@ -1,5 +1,5 @@
 --[[
-	GameConfig  ·  ModuleScript  ·  ReplicatedStorage  ·  Phase 5
+	GameConfig  ·  ModuleScript  ·  ReplicatedStorage  ·  Phase 6 (hospital)
 	Every tunable value of the prototype is here.
 	Both the server and the clients read it: don't put anything secret in it.
 ]]
@@ -24,9 +24,9 @@ GameConfig.Flashlight = {
 	ToggleCooldown = 0.25,                       -- minimum seconds between presses
 
 	-- Look of the light (SpotLight)
-	Brightness = 2.2,
-	Range = 50,                     -- distance the light reaches, in studs
-	Angle = 50,                     -- cone angle, in degrees
+	Brightness = 10,
+	Range = 60,                     -- distance the light reaches, in studs
+	Angle = 62,                     -- cone angle, in degrees
 	Color = Color3.fromRGB(255, 240, 210),
 	Shadows = true,                 -- the flashlight casts shadows
 
@@ -79,23 +79,100 @@ GameConfig.Lobby = {
 -- MATCH
 ---------------------------------------------------------------------------
 GameConfig.Match = {
-	MapName = "TestBuilding",       -- model inside ServerStorage > Maps
-	TimeLimitSeconds = 600,         -- 0 = no time limit
+	MapName = "Hospital",           -- model inside ServerStorage > Maps ("TestBuilding" = the previous building)
+	TimeLimitSeconds = 1800,        -- 0 = no time limit
+	Lives = 3,                      -- times each player can go down before being out of the match (1 = as before)
 	ExitOpenAtStart = false,        -- false = the exit starts closed and the fuses open it
 	SlotOrigin = Vector3.new(2000, 0, 0), -- where the map copies are placed
-	SlotSpacing = 300,              -- distance between copies (one per simultaneous match)
+	SlotSpacing = 700,              -- distance between copies (one per simultaneous match); far enough not to hear the next one
 }
 
 ---------------------------------------------------------------------------
 -- FUSES (they open the exit)
 ---------------------------------------------------------------------------
 GameConfig.Fuses = {
-	Required = 3,                   -- fuses that must be placed to open the exit (minimum 1)
-	MaxCarried = 3,                 -- how many each player can carry at once
+	Required = 4,                   -- fuses that must be placed (hospital: they power the basement gate). Minimum 1
+	MaxCarried = 2,                 -- how many each player can carry at once
 	HoldDuration = 0.5,             -- seconds holding E (or your finger) to pick up or place
 	MinSpawnDistance = 20,          -- minimum distance between a fuse and the spawn points
 	MinSeparation = 15,             -- minimum distance between fuses
 	SoundId = "rbxasset://sounds/volume_slider.ogg", -- placeholder (pick up, place, open)
+}
+
+---------------------------------------------------------------------------
+-- HOSPITAL MISSION (only on the «Hospital» map)
+--   1) fuses -> the basement gate opens   2) patient records in the dark maze -> the code
+--   3) keypad next to the exit            4) run
+---------------------------------------------------------------------------
+GameConfig.Mission = {
+	Records = 3,                    -- patient records in the maze; each one gives a digit of the code (1 to 5)
+	RecordHoldDuration = 0.8,       -- seconds holding E to read one
+	WrongCodeNoise = 120,           -- a wrong code rings a buzzer the creature hears from this far (studs)
+	HintSeconds = 150,              -- seconds without progress until the P.A. gives a hint (0 = never)
+	GateSeconds = 6,                -- seconds the basement gate takes to open
+	ExitSeconds = 9,                -- seconds the exit shutter takes to roll up
+}
+
+GameConfig.Maze = {
+	Cells = 11,                     -- 11 x 11 corridors (odd number, 7 to 11)
+	ExtraOpenings = 14,             -- extra openings: more = more ways to escape, easier to get around
+	MovingWalls = 10,               -- walls that sink or rise during the match (0 = none)
+	ShiftSeconds = 45,              -- how often some of them move
+	FogEnd = 62,                    -- inside the maze you can't see farther than this
+	Ambient = Color3.fromRGB(9, 9, 13),
+}
+
+GameConfig.Glowsticks = {
+	PerMatch = 8,                   -- light sticks each player carries to mark the way
+	Range = 14,                     -- how far each one lights
+	Brightness = 2.4,
+	Key = Enum.KeyCode.G,
+	GamepadButton = Enum.KeyCode.ButtonL1,
+}
+
+---------------------------------------------------------------------------
+-- ESCAPE SEQUENCE (what you see when someone gets out)
+---------------------------------------------------------------------------
+GameConfig.Escape = {
+	Cinematic = true,               -- false = straight back to the lobby, as before
+	LastScare = true,               -- the final scare, when it seems to be over
+	CanSkip = true,                 -- it can be skipped after 2 seconds
+}
+
+---------------------------------------------------------------------------
+-- HOSPITAL ATMOSPHERE
+---------------------------------------------------------------------------
+GameConfig.Atmosphere = {
+	Announcements = true,           -- the P.A. system speaks (Roblox text-to-speech) with subtitles
+	VoiceId = "102",                -- 102 = Spanish female voice, 101 = male
+	VoicePitch = -4,                -- lower = more unsettling
+	LocalScares = true,             -- things that move, fall or peek out as you walk by
+	AmbienceVolume = 0.55,
+}
+
+---------------------------------------------------------------------------
+-- SOUNDS (Roblox Creator Store, Pro Sound Effects library except where noted)
+---------------------------------------------------------------------------
+GameConfig.Sounds = {
+	Ambience = "rbxassetid://9112795583",   -- deep, dark drone (loop)
+	Wind = "rbxassetid://9113203961",       -- cold wind through an attic (loop)
+	Shutter = "rbxassetid://9120272878",    -- rusty roller shutter
+	Slam = "rbxassetid://9114204396",       -- huge metal slam
+	Bang = "rbxassetid://9114205090",       -- pounding on metal
+	Scrape = "rbxassetid://9116805687",     -- something very heavy being dragged
+	Growl = "rbxassetid://9113980507",
+	Roar = "rbxassetid://9113980319",
+	Creak = "rbxassetid://9114135682",
+	Wood = "rbxassetid://9120830278",
+	Page = "rbxassetid://9118835414",
+	Cart = "rbxassetid://9112778302",
+	Zap = "rbxassetid://9116279560",
+	Beep = "rbxassetid://9125463152",
+	Whisper = "rbxassetid://9114170124",
+	Breath = "rbxassetid://9120494643",
+	Boom = "rbxassetid://134785366676981",  -- APM Music
+	Knock = "rbxassetid://9114141413",
+	Alarm = "rbxassetid://7084812679",      -- community audio
 }
 
 ---------------------------------------------------------------------------
@@ -104,7 +181,7 @@ GameConfig.Fuses = {
 GameConfig.Creature = {
 	Enabled = true,                 -- false = matches without the creature
 	DisplayName = "El Acechador",   -- placeholder name
-	SpawnDelay = 20,                -- seconds from the start of the match until it wakes up
+	SpawnDelay = 35,                -- seconds from the start of the match until it wakes up
 	PatrolSpeed = 9,                -- walking (players walk at 16)
 	SearchSpeed = 12,               -- searching where it lost you
 	ChaseSpeed = 17,                -- chasing: somewhat faster than you
@@ -119,8 +196,20 @@ GameConfig.Creature = {
 	                                -- without computing a path (saves server work). 0 = always computes a path
 	-- Placeholder sounds (replace them with audio from the Creator Store)
 	FootstepsSoundId = "rbxasset://sounds/action_footsteps_plastic.mp3",
-	AlertSoundId = "rbxasset://sounds/impact_explosion_03.mp3",
+	AlertSoundId = "rbxassetid://9113980319",
+	GrowlSoundId = "rbxassetid://9113980507",
 	HeartbeatSoundId = "rbxasset://sounds/action_jump_land.mp3",
+
+	-- WITHOUT BATTERY: when your battery runs out it screams at you, knows where you are and
+	-- runs faster until you find a battery. Hiding in a closet still works.
+	NoBattery = {
+		Enabled = true,
+		ExtraSpeed = 4,             -- added to ChaseSpeed while you have no battery (17 + 4 = 21; you run at 16)
+		SightRange = 28,            -- it sees you in the dark from this far (instead of SightRange)
+		SniffEvery = 18,            -- every this many seconds it finds out again where you are (0 = only once)
+		Scream = true,              -- the scream when the battery runs out
+		ScreamFace = true,          -- its face flashes on your screen with the scream (jumpscare «SinBateria»)
+	},
 }
 
 ---------------------------------------------------------------------------
@@ -135,7 +224,7 @@ GameConfig.Hiding = {
 ---------------------------------------------------------------------------
 GameConfig.Darkness = {
 	ClockTime = 0,                         -- midnight
-	Ambient = Color3.fromRGB(7, 7, 10),    -- minimum world light (0, 0, 0 = pitch black)
+	Ambient = Color3.fromRGB(15, 16, 21),  -- minimum world light (0, 0, 0 = pitch black)
 	ExposureCompensation = 0,              -- more negative = darker
 	FogEnd = 120,                          -- beyond this distance everything is black
 	-- Color correction: cold, muted tone
@@ -208,6 +297,19 @@ GameConfig.Jumpscare = {
 		},
 		Trampa = {                  -- Parts with the JumpscareTrigger tag
 			Duration = 1.1,
+		},
+		SinBateria = {              -- when your battery runs out (GameConfig.Creature.NoBattery)
+			Text = "",
+			SoundId = "rbxassetid://111964193492156",
+			Duration = 0.55,
+			Aftershock = 0.6,
+			Priority = 2,
+		},
+		Salida = {                  -- the last scare of the escape sequence
+			Text = "",
+			Duration = 0.75,
+			Aftershock = 0.4,
+			Priority = 4,
 		},
 	},
 }

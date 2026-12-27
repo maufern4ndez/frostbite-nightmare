@@ -161,10 +161,6 @@ local function onShopTriggered(player)
 		notify(player, "Ya tienes la batería extendida (" .. FL.ExtendedBatterySeconds .. " s de luz)")
 		return
 	end
-	if PASS_ID == 0 then
-		notify(player, "La tienda no está configurada: falta el ID del Game Pass en GameConfig")
-		return
-	end
 	mouseRemote:FireClient(player, true) -- ShopClient releases the mouse so you can click
 	local ok, err = pcall(function()
 		MarketplaceService:PromptGamePassPurchase(player, PASS_ID)
@@ -201,6 +197,12 @@ end
 ---------------------------------------------------------------------------
 -- Startup: waits for the lobby (MatchServer may build it when Play is pressed)
 ---------------------------------------------------------------------------
+if PASS_ID == 0 then
+	-- Without a Game Pass there is nothing to sell: players don't see a counter that doesn't work
+	print("[ShopServer] La tienda no se muestra: aparecerá cuando pongas el ID del Game Pass en GameConfig.")
+	return
+end
+
 local lobby = workspace:WaitForChild("Lobby", 60)
 if not lobby then
 	warn("[ShopServer] No hay Workspace > Lobby: no se ha puesto la tienda.")
@@ -227,12 +229,5 @@ end
 -- Shared price text (ShopClient replaces it on each screen with that player's price)
 local priceLabel = shop:FindFirstChild("Price", true)
 if priceLabel and priceLabel:IsA("TextLabel") then
-	if PASS_ID == 0 then
-		priceLabel.Text = "Sin configurar: pon el ID del pase en GameConfig"
-	else
-		priceLabel.Text = "Game Pass  ·  pulsa «Comprar»"
-	end
-end
-if PASS_ID == 0 then
-	print("[ShopServer] Tienda puesta. Funcionará cuando pongas el ID del Game Pass en GameConfig.")
+	priceLabel.Text = "Game Pass  ·  pulsa «Comprar»"
 end
