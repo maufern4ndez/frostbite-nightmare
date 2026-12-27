@@ -1,16 +1,14 @@
-# The hospital (phase 6) · Dec 27, 2026
+# The hospital · Dec 27, 2026
 
-Matches now take place in the abandoned **Hospital San Escarcha**: a building with eight rooms
-and, below it, a dark maze that is different in every match.
+Matches take place in the abandoned **Hospital San Escarcha**: a building with eight rooms and
+a dark basement, a maze that is different in every match.
 
 **Place:** `NocheDeEscarcha_Pesadilla_fase6_hospital.rbxlx` (repository root). It already has
-everything installed: open it and press Play. The previous place
-(`NocheDeEscarcha_Pesadilla_fase5_optimizado.rbxlx`) was not touched, and the scripts as they
-were before are in `backups/2026-12-27_before_hospital/`.
+everything installed: open it and press Play.
 
 **On Roblox:** published on Dec 27, 2026 as «🔦 NO TE QUEDES SIN LUZ [TERROR]» (experience
-10795878578, place 138981227217778), private, 12 players per server. After changing the scripts,
-publish again from Studio over that same place.
+10795878578, place 138981227217778), public since that day (maturity: Moderate, ages 16+), 12
+players per server. After changing the scripts, publish again from Studio over that same place.
 
 ## How a match goes
 
@@ -51,19 +49,27 @@ Settings: `GameConfig.Escape`.
 
 | Script | What it does |
 |---|---|
+| `shared/ReplicatedStorage/GameConfig` | Every setting of the game |
 | `shared/ReplicatedStorage/CreatureModel` | The creature's body and how it moves (server and clients) |
 | `shared/ReplicatedStorage/Sfx` | Plays the sounds of `GameConfig.Sounds` on this player's screen |
 | `backend/ServerStorage/BuildHospital` | Builds the hospital (`build`) and, for each match, its maze, records, closets and traps (`populate`) |
+| `backend/ServerStorage/BuildPrototype` | Builds the lobby and its rooms |
+| `backend/ServerScriptService/MatchServer` | Lobby rooms, each match's copy of the hospital, lives, exit door and escape |
+| `backend/ServerScriptService/FuseServer` | The fuses and their box |
 | `backend/ServerScriptService/MissionServer` | Stages, gate, records, keypad, hints, moving walls and glow sticks |
+| `backend/ServerScriptService/CreatureServer` | The creature and the closets: see [creature AI](creature-ai.md) |
+| `backend/ServerScriptService/MusgueroServer` | The Musguero, in the basement |
+| `backend/ServerScriptService/DarknessSetup` | Darkness and lighting |
 | `frontend/.../HospitalClient` | Lamps, darkness of the maze, ambient sound, P.A., small scares, «Te quedan N vidas» |
 | `frontend/.../MissionClient` | Glow sticks, records, keypad and the lives counter |
+| `frontend/.../CreatureClient` | The creature's limbs, the closet doors, your heartbeat, the scream |
+| `frontend/.../ObjectiveClient` | The objective at the top of the screen |
 | `frontend/.../EscapeClient` | The escape sequence |
 
-Changed: `GameConfig`, `MatchServer` (lives, exit door, escape), `FuseServer`, `CreatureServer`
-(new body, out-of-battery hunt), `CreatureClient` (limbs, closet doors, the scream) and
-`DarknessSetup` (Unified Lighting).
+The flashlight is in `FlashlightServer` and `FlashlightClient`, the extended battery shop in
+`ShopServer` and `ShopClient`, and the full-screen scares in [jumpscares](jumpscares.md).
 
-### Attributes added
+### Attributes
 
 - Player: `Lives`, `Downed` (waiting to come back), `Escaping`, `Glowsticks`, `Hunted`.
 - Match map: `Mission` ("Hospital"), `Stage` (1–4), `PowerOn`, `MazeOpen`, `RecordsFound`,
@@ -74,8 +80,8 @@ Changed: `GameConfig`, `MatchServer` (lives, exit door, escape), `FuseServer`, `
 
 Roblox replaced Voxel, ShadowMap and Future with Unified Lighting, so
 `Lighting.Technology` no longer decides how the game looks. The place stores
-`LightingStyle = Realistic` and `PrioritizeLightingQuality = true`; if they were ever reset,
-`DarknessSetup` says so in Output.
+`LightingStyle = Realistic` and `PrioritizeLightingQuality = true`; if `LightingStyle` were
+ever reset, `DarknessSetup` says so in Output.
 
 To make it darker or brighter: `Flashlight.Brightness`, `Darkness.Ambient`, `Maze.Ambient` and
 `Maze.FogEnd` in `GameConfig`.
@@ -94,8 +100,21 @@ To make it darker or brighter: `Flashlight.Brightness`, `Darkness.Ambient`, `Maz
 
 ## Changing the map
 
-The map is built when Play is pressed if `ServerStorage > Maps > Hospital` doesn't exist. To
-edit it by hand, build it once in the command bar with
-`require(game.ServerStorage.BuildHospital).build()`, change it and save: from then on that
-copy is used. Keep the marker folders (`FuseSpawns`, `RecordSpots`, `PatrolPoints`…).
-To go back to the old building: `GameConfig.Match.MapName = "TestBuilding"`.
+`MatchServer` builds the hospital when Play is pressed if `ServerStorage > Maps > Hospital`
+doesn't exist, and copies it for every match. To edit it by hand, with the game stopped:
+
+1. In the Command Bar, build it where you can see it:
+   `require(game.ServerStorage.BuildHospital).build().Parent = workspace`
+2. Change the `Hospital` model that appears in Workspace.
+3. In ServerStorage, create a folder called `Maps` if there isn't one, and move `Hospital` into
+   it. If you leave it in Workspace, the game doesn't use it and Output warns you.
+4. Save. From then on that copy is used, and changes to `BuildHospital.build()` no longer show:
+   delete the copy to go back to the one built by the script.
+
+- Keep `PlayerSpawns`, `ExitDoor`, `ExitZone` and the marker folders (`FuseSpawns`,
+  `RecordSpots`, `HidingSpots`, `PatrolPoints`…), even the empty ones: `BuildHospital.populate`
+  fills those in every match.
+- The basement's inner walls, records, closets and traps can't be edited by hand: `populate`
+  draws them again in every match. Change `GameConfig.Maze` or `populate` instead.
+- After changing `GameConfig.Maze.Cells`, reopen the place (Studio may keep the old value) and
+  build the copy again: the outer walls of the basement are part of it.
