@@ -11,7 +11,7 @@ escape sequence:
 
 Only the affected player sees it: in multiplayer the others see nothing.
 
-**Already installed** in `NocheDeEscarcha_Pesadilla_fase6_hospital.rbxlx` (repository root).
+**Already installed** in `DontRunOutOfLight_Hospital.rbxlx` (repository root).
 
 | Where | Type | Name | Repository path | What it does |
 |---|---|---|---|---|

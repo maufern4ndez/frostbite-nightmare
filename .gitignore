@@ -1,10 +1,10 @@
-# Bloqueo temporal de Roblox Studio mientras el place está abierto
+# Roblox Studio's temporary lock while the place is open
 *.rbxlx.lock
 *.rbxl.lock
-# Sistema
+# System files
 Thumbs.db
 desktop.ini
 .DS_Store
 
 # Previous version of the game: kept on this PC (and in the git history), not in the repository
-version_anterior/
+previous_version/
