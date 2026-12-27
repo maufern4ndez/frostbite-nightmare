@@ -1,12 +1,14 @@
-# 🔦 NO TE QUEDES SIN LUZ [TERROR]
+# 🔦 Don't Run Out of Light
 
 A co-op horror game for Roblox, for 1 to 4 players, set in the abandoned **Hospital San
 Escarcha**. There is no power, your flashlight's battery keeps draining and something walks the
 corridors. Bring the power back, find the exit code in the hospital's dark basement and run.
 
-**Play it:** <https://www.roblox.com/games/138981227217778> (maturity: Moderate, ages 16+)
+**Play it:** <https://www.roblox.com/games/138981227217778> (maturity: Moderate, ages 16+). On
+Roblox it is published in Spanish, as «🔦 NO TE QUEDES SIN LUZ [TERROR]».
 
-> The in-game text (messages, signs, buttons, HUD) is in **Spanish**.
+> The in-game text (messages, signs, buttons, HUD) is in **Spanish**. Here it is quoted
+> «like this», with its meaning in English.
 
 ## How a match goes
 
@@ -36,11 +38,11 @@ The game is first person. Moving and looking around use Roblox's own controls.
 
 | Action | Keyboard and mouse | Gamepad | Touch |
 |---|---|---|---|
-| Flashlight on / off | F | Y | «LUZ» button |
-| Drop a glow stick | G | L1 | «BARRA» button |
+| Flashlight on / off | F | Y | «LUZ» (light) button |
+| Drop a glow stick | G | L1 | «BARRA» (stick) button |
 | Pick up, place, read, hide, get out | hold E | hold X | hold the on-screen prompt |
 | Keypad | number keys or mouse; Backspace erases, X closes | choose the keys; B closes | tap the keys |
-| Skip the escape sequence (after 2 s) | Space | B | «Saltar» |
+| Skip the escape sequence (after 2 s) | Space | B | «Saltar» (skip) |
 
 ## Repository layout
 
@@ -55,7 +57,7 @@ Almost every setting is in `shared/ReplicatedStorage/GameConfig.lua`.
 
 ## Opening the game
 
-Open `NocheDeEscarcha_Pesadilla_fase6_hospital.rbxlx` (repository root) in Roblox Studio and
+Open `DontRunOutOfLight_Hospital.rbxlx` (repository root) in Roblox Studio and
 press Play: it has every script installed. While it is stopped the place looks empty, because
 MatchServer builds the lobby and the hospital when Play is pressed.
 

@@ -3,7 +3,7 @@
 Matches take place in the abandoned **Hospital San Escarcha**: a building with eight rooms and
 a dark basement, a maze that is different in every match.
 
-**Place:** `NocheDeEscarcha_Pesadilla_fase6_hospital.rbxlx` (repository root). It already has
+**Place:** `DontRunOutOfLight_Hospital.rbxlx` (repository root). It already has
 everything installed: open it and press Play.
 
 **On Roblox:** published on Dec 27, 2026 as «🔦 NO TE QUEDES SIN LUZ [TERROR]» (experience
@@ -21,7 +21,7 @@ players per server. After changing the scripts, publish again from Studio over t
 
 - **3 lives** per player. When you go down you come back in another part of the hospital with a
   full battery and without the fuses you were carrying.
-- **8 glow sticks** (G, L1 or the «BARRA» button) to mark the way in the maze.
+- **8 glow sticks** (G, L1 or the «BARRA» (stick) button) to mark the way in the maze.
 - Some walls of the maze **move** during the match.
 - If nobody makes progress for a while, the P.A. gives a hint.
 
@@ -60,7 +60,7 @@ Settings: `GameConfig.Escape`.
 | `backend/ServerScriptService/CreatureServer` | The creature and the closets: see [creature AI](creature-ai.md) |
 | `backend/ServerScriptService/MusgueroServer` | The Musguero, in the basement |
 | `backend/ServerScriptService/DarknessSetup` | Darkness and lighting |
-| `frontend/.../HospitalClient` | Lamps, darkness of the maze, ambient sound, P.A., small scares, «Te quedan N vidas» |
+| `frontend/.../HospitalClient` | Lamps, darkness of the maze, ambient sound, P.A., small scares, «Te quedan N vidas» (N lives left) |
 | `frontend/.../MissionClient` | Glow sticks, records, keypad and the lives counter |
 | `frontend/.../CreatureClient` | The creature's limbs, the closet doors, your heartbeat, the scream |
 | `frontend/.../ObjectiveClient` | The objective at the top of the screen |
