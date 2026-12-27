@@ -10,15 +10,21 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
 local D = Config.Darkness
 
--- Realistic lighting: local lights (the flashlights) cast shadows.
--- Replaces the old Technology = Future option.
-local styleOk = pcall(function()
+-- Realistic lighting (Unified Lighting): the flashlights cast real shadows. Places migrated from
+-- the old voxel lighting stay on LightingStyle = Soft, and a game script may not be allowed to
+-- change it: that is why it is stored in the place file and here it is only a second attempt.
+pcall(function()
 	Lighting.LightingStyle = Enum.LightingStyle.Realistic
+end)
+pcall(function()
 	-- true = lighting quality over view distance (GameConfig.Darkness)
 	Lighting.PrioritizeLightingQuality = D.PrioritizeLightingQuality ~= false
 end)
-if not styleOk then
-	warn("[DarknessSetup] Esta versión no tiene LightingStyle: pon Lighting > Technology = Future a mano.")
+local styleOk, style = pcall(function()
+	return Lighting.LightingStyle
+end)
+if not styleOk or style ~= Enum.LightingStyle.Realistic then
+	warn("[DarknessSetup] Para ver las sombras de las linternas pon a mano, en Studio: Lighting > LightingStyle = Realistic y PrioritizeLightingQuality activado.")
 end
 
 Lighting.ClockTime = D.ClockTime

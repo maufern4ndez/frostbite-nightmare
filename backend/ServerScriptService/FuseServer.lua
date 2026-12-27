@@ -11,6 +11,8 @@
 	        Front face.
 	    They become invisible when the match starts. If they don't exist, spots of the
 	    test building are used.
+	  · On mission maps (the hospital has the Mission attribute) the fuses don't open the exit:
+	    they bring the power back (PowerOn) and MissionServer takes over from there.
 	Contract with the other scripts (attributes):
 	  · Map: FusesPlaced, FusesRequired and ExitOpen (MatchServer opens the door).
 	  · Player: FusesCarried and Objective (the text ObjectiveClient shows).
@@ -132,6 +134,9 @@ local function updateObjectives(state)
 	for _, player in ipairs(playersIn(state.map)) do
 		local text
 		if state.placed >= state.required then
+			if state.mission then
+				return -- from here on the objective is MissionServer's
+			end
 			text = "¡Salida abierta! Corred a la SALIDA"
 		else
 			local carried = player:GetAttribute("FusesCarried") or 0
@@ -152,7 +157,7 @@ local function refreshBox(state)
 	local open = state.placed >= state.required
 	if state.label then
 		if open then
-			state.label.Text = "SALIDA ABIERTA"
+			state.label.Text = state.mission and "CORRIENTE: OK" or "SALIDA ABIERTA"
 			state.label.TextColor3 = ON
 		else
 			state.label.Text = "FUSIBLES " .. state.placed .. "/" .. state.required
@@ -232,10 +237,14 @@ local function onBoxTriggered(state, player)
 	refreshBox(state)
 
 	if state.placed >= state.required then
-		state.map:SetAttribute("ExitOpen", true) -- MatchServer opens the door
 		playSound(state.boxPart, 0.5, 1)
-		for _, other in ipairs(playersIn(state.map)) do
-			notify(other, "¡La salida está abierta!")
+		if state.mission then
+			state.map:SetAttribute("PowerOn", true) -- MissionServer opens the basement
+		else
+			state.map:SetAttribute("ExitOpen", true) -- MatchServer opens the door
+			for _, other in ipairs(playersIn(state.map)) do
+				notify(other, "¡La salida está abierta!")
+			end
 		end
 	else
 		playSound(state.boxPart, 0.8, 0.8)
@@ -537,6 +546,7 @@ local function setupMap(map)
 
 	local state = {
 		map = map,
+		mission = map:GetAttribute("Mission") ~= nil,
 		folder = folder,
 		placed = 0,
 		required = REQUIRED,
@@ -565,7 +575,11 @@ local function setupMap(map)
 			task.delay(1.5, function() -- after MatchServer's «Encontrad la salida» (Find the exit)
 				if not state.ended then
 					for _, player in ipairs(playersIn(map)) do
-						notify(player, "Salida cerrada: llevad " .. state.required .. " fusibles a la caja junto a ella")
+						if state.mission then
+							notify(player, "Sin corriente: llevad " .. state.required .. " fusibles a la caja de recepción")
+						else
+							notify(player, "Salida cerrada: llevad " .. state.required .. " fusibles a la caja junto a ella")
+						end
 					end
 				end
 			end)

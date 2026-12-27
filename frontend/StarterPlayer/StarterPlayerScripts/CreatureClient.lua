@@ -1,11 +1,14 @@
 --[[
-	CreatureClient  ·  LocalScript  ·  StarterPlayer > StarterPlayerScripts  ·  Phase 4
+	CreatureClient  ·  LocalScript  ·  StarterPlayer > StarterPlayerScripts  ·  Phase 6
 	What you notice when the creature is nearby:
 	  · The screen edges darken and your heart beats faster the closer it is; if it is
 	    chasing you, the border turns red.
 	  · Very close, your flashlight flickers.
 	  · Hidden in a closet: you face the door and a hint tells you how to get out.
 	  · If it catches you: full-screen jumpscare.
+	  · If your battery runs out: it screams at you (Hunted attribute) and your view shakes.
+	It also moves its limbs (the server only moves its body and says how: Mode attribute) and
+	swings the closet doors when someone gets in or out.
 	Reads the CreatureDistance, Chased, Hidden and InMatch attributes set by CreatureServer.
 ]]
 
@@ -16,9 +19,12 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Debris = game:GetService("Debris")
+local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
 local CREATURE = Config.Creature or {}
+local CreatureModel = require(ReplicatedStorage:WaitForChild("CreatureModel"))
+local Sfx = require(ReplicatedStorage:WaitForChild("Sfx"))
 local player = Players.LocalPlayer
 local caughtEvent = ReplicatedStorage:WaitForChild("CreatureRemotes"):WaitForChild("CreatureCaught")
 local playerGui = player:WaitForChild("PlayerGui")
@@ -68,11 +74,13 @@ hudGui.ResetOnSpawn = false
 hudGui.DisplayOrder = 1
 hudGui.Parent = playerGui
 
-local exitHint = "mantén E para salir"
-if UserInputService.TouchEnabled then
-	exitHint = "toca «Salir» para salir"
-elseif UserInputService.GamepadEnabled then
-	exitHint = "mantén X para salir"
+local function exitHint()
+	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+		return "toca «Salir» para salir"
+	elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		return "mantén X para salir"
+	end
+	return "mantén E para salir"
 end
 
 local hiddenLabel = Instance.new("TextLabel")
@@ -84,7 +92,7 @@ hiddenLabel.Font = Enum.Font.GothamBold
 hiddenLabel.TextScaled = true
 hiddenLabel.TextColor3 = Color3.fromRGB(190, 220, 255)
 hiddenLabel.TextStrokeTransparency = 0.5
-hiddenLabel.Text = "Escondido  ·  " .. exitHint
+hiddenLabel.Text = "Escondido  ·  " .. exitHint()
 hiddenLabel.Visible = false
 hiddenLabel.Parent = hudGui
 local sizeLimit = Instance.new("UITextSizeConstraint")
@@ -118,6 +126,10 @@ local function nearestClosetPrompt(position)
 	end
 	return best
 end
+
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+	hiddenLabel.Text = "Escondido  ·  " .. exitHint()
+end)
 
 player:GetAttributeChangedSignal("Hidden"):Connect(function()
 	if player:GetAttribute("Hidden") == true then
@@ -224,6 +236,106 @@ RunService:BindToRenderStep("CreatureEffects", Enum.RenderPriority.Camera.Value 
 end)
 
 ---------------------------------------------------------------------------
+-- Its limbs
+---------------------------------------------------------------------------
+local ANIMATE_RANGE = 130 -- farther than this it isn't seen: nothing is computed
+local bodies = {}         -- [model] = { root, joints, state }
+
+local function trackCreature(model)
+	if model.Name ~= "Acechador" or not model:IsA("Model") then
+		return
+	end
+	local root = model:WaitForChild("HumanoidRootPart", 10)
+	if root then
+		task.wait(0.2) -- let the rest of the parts arrive
+		bodies[model] = { root = root, joints = CreatureModel.joints(model), state = {} }
+	end
+end
+
+local function trackMap(map)
+	map.ChildAdded:Connect(trackCreature)
+	for _, child in ipairs(map:GetChildren()) do
+		task.spawn(trackCreature, child)
+	end
+end
+
+task.spawn(function()
+	local matches = workspace:WaitForChild("Matches")
+	matches.ChildAdded:Connect(trackMap)
+	for _, map in ipairs(matches:GetChildren()) do
+		trackMap(map)
+	end
+end)
+
+RunService.PreSimulation:Connect(function(dt)
+	local camera = workspace.CurrentCamera
+	for model, body in pairs(bodies) do
+		if not model:IsDescendantOf(workspace) then
+			bodies[model] = nil
+		elseif camera and (camera.CFrame.Position - body.root.Position).Magnitude < ANIMATE_RANGE then
+			local velocity = body.root.AssemblyLinearVelocity
+			local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+			CreatureModel.animate(body.joints, body.state, dt, model:GetAttribute("Mode") or "walk", speed)
+		end
+	end
+end)
+
+---------------------------------------------------------------------------
+-- Closet doors
+---------------------------------------------------------------------------
+local swinging = {} -- [model] = true while its door moves
+
+local function swingCloset(model)
+	if swinging[model] then
+		return
+	end
+	local slats = {}
+	for i = 1, 4 do
+		local slat = model:FindFirstChild("Slat" .. i)
+		if slat then
+			table.insert(slats, { part = slat, home = slat.CFrame })
+		end
+	end
+	if #slats == 0 then
+		return
+	end
+	swinging[model] = true
+	Sfx.at(slats[2] and slats[2].part or slats[1].part, "Creak", { Volume = 1.6, Speed = 1.35, Range = 45, Duration = 1.6 })
+	local started = os.clock()
+	local TOTAL = 1.15
+	while model.Parent do
+		local k = (os.clock() - started) / TOTAL
+		if k >= 1 then
+			break
+		end
+		-- Opens quickly and closes slowly
+		local open = k < 0.3 and k / 0.3 or 1 - ((k - 0.3) / 0.7) ^ 1.6
+		for _, slat in ipairs(slats) do
+			local hinge = CFrame.new(-slat.part.Size.X / 2, 0, 0)
+			slat.part.CFrame = slat.home * hinge * CFrame.Angles(0, math.rad(105 * open), 0) * hinge:Inverse()
+		end
+		RunService.PreRender:Wait()
+	end
+	for _, slat in ipairs(slats) do
+		slat.part.CFrame = slat.home
+	end
+	if model.Parent and slats[1].part.Parent then
+		Sfx.at(slats[1].part, "Knock", { Volume = 0.8, Speed = 0.8, Range = 40, Duration = 0.5 })
+	end
+	swinging[model] = nil
+end
+
+local function trackCloset(model)
+	model:GetAttributeChangedSignal("Swing"):Connect(function()
+		swingCloset(model)
+	end)
+end
+CollectionService:GetInstanceAddedSignal("Closet"):Connect(trackCloset)
+for _, model in ipairs(CollectionService:GetTagged("Closet")) do
+	trackCloset(model)
+end
+
+---------------------------------------------------------------------------
 -- Jumpscare when it catches you
 -- Drawn by the jumpscare system (ReplicatedStorage > Jumpscare, «Acechador» jumpscare).
 -- If that module is missing or GameConfig.Jumpscare.Enabled = false, the old simple jumpscare is shown.
@@ -318,4 +430,48 @@ caughtEvent.OnClientEvent:Connect(function(creature)
 		return
 	end
 	legacyScare(creature)
+end)
+
+---------------------------------------------------------------------------
+-- Your battery ran out: it screams at you
+---------------------------------------------------------------------------
+local NO_BATTERY = CREATURE.NoBattery or {}
+
+player:GetAttributeChangedSignal("Hunted"):Connect(function()
+	if player:GetAttribute("Hunted") ~= true or NO_BATTERY.Scream == false then
+		return
+	end
+	-- First a breath in the dark... and then the scream
+	Sfx.play("Breath", { Volume = 2.2, Speed = 0.9, Duration = 0.7 })
+	task.wait(0.7)
+	if player:GetAttribute("Hunted") ~= true or player:GetAttribute("InMatch") ~= true then
+		return
+	end
+	Sfx.play("Roar", { Volume = 4, Speed = 0.92, Duration = 3.2 })
+	Sfx.play("Boom", { Volume = 1.4, Speed = 0.7 })
+	if NO_BATTERY.ScreamFace ~= false then
+		local Jumpscare = getJumpscare()
+		local body = nil
+		for model in pairs(bodies) do
+			if model:IsDescendantOf(workspace) then
+				body = model
+			end
+		end
+		if Jumpscare then
+			Jumpscare.Play("SinBateria", { Model = body })
+		end
+	end
+	local started = os.clock()
+	while os.clock() - started < 1.6 do
+		local left = 1 - (os.clock() - started) / 1.6
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.CameraOffset = Vector3.new(math.noise(os.clock() * 22, 1), math.noise(os.clock() * 22, 9), 0) * 0.55 * left
+		end
+		RunService.PreRender:Wait()
+	end
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.CameraOffset = Vector3.zero
+	end
 end)

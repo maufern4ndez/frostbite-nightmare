@@ -27,6 +27,9 @@
 	  · Hearing: closer than HearRange it always hears you (except inside a closet). If you
 	    walk, it hears you from farther away (MoveHearRange, less through walls); standing
 	    still, it doesn't.
+	  · Without battery (GameConfig.Creature.NoBattery): when your battery runs out it screams
+	    at you, comes to where you are, sees you from farther away and chases you faster until
+	    you find a battery.
 	  · Noises: toggling the flashlight, picking up batteries or fuses, placing fuses,
 	    entering or leaving a closet and the exit opening all make noise. Other scripts can
 	    make noise with the BindableEvent ServerStorage > CreatureNoise:
@@ -49,6 +52,8 @@
 	Contract with the other scripts (unchanged):
 	  · Player attributes: CreatureDistance (studs to the creature), Chased (it is chasing
 	    you) and Hidden (hidden). Used by CreatureClient and FuseServer.
+	  · Player attribute Hunted: it is after you because you have no battery (CreatureClient
+	    shows the scream).
 	  · On catch: CreatureRemotes.CreatureCaught:FireClient(player, creatureModel)
 	    (the jumpscare uses its «Head» and its Neon eyes) and, 0.6 s later,
 	    Humanoid.Health = 0: MatchServer removes the player from the match and FuseServer
@@ -58,6 +63,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local CollectionService = game:GetService("CollectionService")
 local PathfindingService = game:GetService("PathfindingService")
 local StarterPlayer = game:GetService("StarterPlayer")
 
@@ -67,6 +73,8 @@ if (Config.Version or 1) < 4 or not Config.Creature or not Config.Hiding then
 end
 local CREATURE = Config.Creature
 local HIDING = Config.Hiding
+-- Its body (shared with the clients, which are the ones that move its limbs)
+local CreatureModel = require(ReplicatedStorage:WaitForChild("CreatureModel"))
 
 -- AI settings. They can be changed in GameConfig.Creature.AI = { Key = value, ... }
 local AI_DEFAULTS = {
@@ -103,6 +111,9 @@ do
 	end
 end
 
+-- Without battery it is after you (GameConfig.Creature.NoBattery)
+local NO_BATTERY = type(CREATURE.NoBattery) == "table" and CREATURE.NoBattery or { Enabled = false }
+
 local FLOOR_Y = 1   -- the test building floor ends at y = 1
 local TICK = 0.1    -- seconds between creature decisions
 local TURN_SPEED = math.rad(260) -- degrees per second when turning in place
@@ -136,9 +147,7 @@ local DEFAULT_CLOSETS = {
 
 local WOOD = Color3.fromRGB(78, 54, 40)
 local SLAT = Color3.fromRGB(96, 68, 50)
-local SKIN = Color3.fromRGB(205, 214, 224)
-local CLOTH = Color3.fromRGB(18, 20, 28)
-local EYES = Color3.fromRGB(120, 220, 255)
+local EYES = CreatureModel.EYES
 local EYES_DIM = Color3.fromRGB(14, 26, 32) -- stalking: its eyes can barely be seen
 
 ---------------------------------------------------------------------------
@@ -193,6 +202,12 @@ local function playersIn(map)
 		end
 	end
 	return list
+end
+
+-- Its battery ran out and it is in the match
+local function outOfBattery(player)
+	return NO_BATTERY.Enabled ~= false and player:GetAttribute("InMatch") == true
+		and (player:GetAttribute("Battery") or 1) <= 0
 end
 
 local function flatDistance(a, b)
@@ -329,6 +344,11 @@ end)
 ---------------------------------------------------------------------------
 -- Closets
 ---------------------------------------------------------------------------
+-- The door swings on the clients (CreatureClient): here it is only announced
+local function swingDoor(closet)
+	closet.model:SetAttribute("Swing", (closet.model:GetAttribute("Swing") or 0) + 1)
+end
+
 local function release(player, moveOut)
 	local closet = hiddenIn[player]
 	if not closet then
@@ -353,6 +373,7 @@ local function release(player, moveOut)
 		c.knownHidden[player] = nil
 	end
 	if moveOut then
+		swingDoor(closet)
 		addNoise(closet.map, closet.promptPart.Position, NOISE.Closet, "closet")
 	end
 end
@@ -380,6 +401,7 @@ local function onClosetTriggered(closet, player)
 	end
 	closet.occupant = player
 	hiddenIn[player] = closet
+	swingDoor(closet)
 	character:PivotTo(closet.hideCFrame)
 	root.Anchored = true
 	player:SetAttribute("Hidden", true) -- after moving them, so the client already sees them inside
@@ -402,6 +424,7 @@ end
 local function buildCloset(info, folder, base)
 	local model = Instance.new("Model")
 	model.Name = "Armario"
+	CollectionService:AddTag(model, "Closet")
 	local function panel(name, size, offset, color)
 		local part = Instance.new("Part")
 		part.Name = name
@@ -494,55 +517,8 @@ end
 -- The creature (model)
 ---------------------------------------------------------------------------
 local function buildCreature(position)
-	local model = Instance.new("Model")
-	model.Name = "Acechador"
-
-	local root = Instance.new("Part")
-	root.Name = "HumanoidRootPart"
-	root.Size = Vector3.new(2, 2, 1)
-	root.Transparency = 1
-	root.CFrame = CFrame.new(position + Vector3.new(0, 4, 0))
-	root.Parent = model
-	model.PrimaryPart = root
-
-	-- Visible parts welded to the torso (no collisions: only the torso collides)
-	local function limb(name, size, offset, color, material)
-		local part = Instance.new("Part")
-		part.Name = name
-		part.Size = size
-		part.CFrame = root.CFrame * offset
-		part.Color = color
-		part.Material = material
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.Massless = true
-		part.Parent = model
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = root
-		weld.Part1 = part
-		weld.Parent = part
-		return part
-	end
-	limb("Torso", Vector3.new(1.8, 3, 1), CFrame.new(0, 1.2, 0), CLOTH, Enum.Material.Fabric)
-	limb("LeftLeg", Vector3.new(0.6, 3.6, 0.6), CFrame.new(-0.5, -2.3, 0), CLOTH, Enum.Material.Fabric)
-	limb("RightLeg", Vector3.new(0.6, 3.6, 0.6), CFrame.new(0.5, -2.3, 0), CLOTH, Enum.Material.Fabric)
-	limb("LeftArm", Vector3.new(0.45, 4.4, 0.45),
-		CFrame.new(-1.2, 0.5, -0.1) * CFrame.Angles(math.rad(-8), 0, math.rad(-6)), SKIN, Enum.Material.SmoothPlastic)
-	limb("RightArm", Vector3.new(0.45, 4.4, 0.45),
-		CFrame.new(1.2, 0.5, -0.1) * CFrame.Angles(math.rad(-8), 0, math.rad(6)), SKIN, Enum.Material.SmoothPlastic)
-	local headOffset = CFrame.new(0, 3.6, -0.25) * CFrame.Angles(math.rad(-12), 0, 0)
-	local head = limb("Head", Vector3.new(1.3, 1.7, 1.3), headOffset, SKIN, Enum.Material.SmoothPlastic)
-	local eyes = {}
-	for _, side in ipairs({ -1, 1 }) do
-		table.insert(eyes, limb("Eye", Vector3.new(0.28, 0.14, 0.1),
-			headOffset * CFrame.new(side * 0.3, 0.15, -0.66), EYES, Enum.Material.Neon))
-	end
-	local glow = Instance.new("PointLight") -- a cold glow: sometimes you can see it coming
-	glow.Color = EYES
-	glow.Brightness = 0.5
-	glow.Range = 8
-	glow.Parent = head
+	local body = CreatureModel.build(CFrame.new(position + Vector3.new(0, 4, 0)))
+	local model, root, head, eyes, glow = body.model, body.root, body.head, body.eyes, body.glow
 
 	local humanoid = Instance.new("Humanoid")
 	humanoid.RigType = Enum.HumanoidRigType.R15
@@ -578,17 +554,18 @@ local function buildCreature(position)
 	local alert = Instance.new("Sound")
 	alert.Name = "Alert"
 	alert.SoundId = CREATURE.AlertSoundId
-	alert.Volume = 0.7
-	alert.PlaybackSpeed = 0.45
-	alert.RollOffMaxDistance = 90
+	alert.Volume = 2
+	alert.PlaybackSpeed = CREATURE.AlertSpeed or 0.85
+	alert.RollOffMinDistance = 14
+	alert.RollOffMaxDistance = 140
 	alert.Parent = root
 
-	-- Low growl (same audio, slower): investigating, sniffing or far away
+	-- Low growl: investigating, sniffing or far away
 	local growl = Instance.new("Sound")
 	growl.Name = "Growl"
 	growl.SoundId = CREATURE.GrowlSoundId or CREATURE.AlertSoundId
 	growl.Volume = 0.35
-	growl.PlaybackSpeed = 0.3
+	growl.PlaybackSpeed = 0.8
 	growl.RollOffMinDistance = 10
 	growl.RollOffMaxDistance = 120
 	growl.Parent = root
@@ -603,10 +580,14 @@ local function patrolPoints(map)
 	local points = {}
 	local custom = map:FindFirstChild("PatrolPoints")
 	if custom then
+		local mazeOpen = map:GetAttribute("MazeOpen") == true
 		for _, part in ipairs(custom:GetChildren()) do
 			if part:IsA("BasePart") then
 				hideMarker(part)
-				table.insert(points, (part.CFrame * CFrame.new(0, -part.Size.Y / 2, 0)).Position)
+				-- The maze points don't count while its gate is closed: it couldn't get there
+				if mazeOpen or part:GetAttribute("Maze") ~= true then
+					table.insert(points, (part.CFrame * CFrame.new(0, -part.Size.Y / 2, 0)).Position)
+				end
 			end
 		end
 	end
@@ -899,8 +880,8 @@ local function playGrowl(c, volume)
 		return
 	end
 	c.lastGrowl = now
-	c.growl.Volume = volume
-	c.growl.PlaybackSpeed = rng:NextNumber(0.26, 0.36)
+	c.growl.Volume = volume * 3 -- a quiet recording
+	c.growl.PlaybackSpeed = rng:NextNumber(0.68, 0.92)
 	c.growl:Play()
 end
 
@@ -959,6 +940,9 @@ local function perceive(c, dt)
 			local lit = player:GetAttribute("FlashlightOn") == true
 			local moving = flat(root.AssemblyLinearVelocity).Magnitude > 6
 			local sightRange = lit and CREATURE.SightRangeLit or CREATURE.SightRange
+			if outOfBattery(player) then
+				sightRange = math.max(sightRange, NO_BATTERY.SightRange or 28)
+			end
 			if player == c.target then
 				sightRange = sightRange * 1.25 -- whoever it is chasing doesn't get away so easily
 			end
@@ -1109,7 +1093,8 @@ local function startRetreat(c, duration)
 	clearPath(c)
 end
 
--- reason: "player" (it thought it saw or heard you), "noise" or "doubleback" (it comes back for you)
+-- reason: "player" (it thought it saw or heard you), "noise", "doubleback" (it comes back for you)
+-- or "dark" (you have no battery left: it knows where you are and comes running)
 local function startInvestigate(c, position, reason)
 	local now = os.clock()
 	local isNew = c.state ~= "investigate"
@@ -1117,15 +1102,24 @@ local function startInvestigate(c, position, reason)
 	c.state = "investigate"
 	-- The farther away, the less accurate it is about the exact spot
 	local distance = flatDistance(position, c.root.Position)
-	local err = math.min(6, distance * 0.12)
+	local err = reason == "dark" and 2 or math.min(6, distance * 0.12)
 	local guess = position + Vector3.new(rng:NextNumber(-err, err), 0, rng:NextNumber(-err, err))
 	c.investigatePos = openSpot(c, guess) or floorBelow(c, position)
 	c.investigateSetAt = now
-	c.investigateUntil = now + 15
+	-- Comes running (animation and footsteps). Hearing something on the way doesn't slow it down.
+	c.hurry = reason == "dark" or (not isNew and c.hurry == true)
+	c.investigateUntil = now + (reason == "dark" and 30 or 15)
 	c.lookAroundUntil = nil
 	c.lastEncounter = now
 	clearPath(c)
-	if isNew then
+	if reason == "dark" then
+		c.quiet = false
+		c.pauseUntil = now + 0.8 -- the scream
+		c.humanoid:MoveTo(c.root.Position)
+		faceTowards(c, position)
+		setEyes(c, true)
+		c.humanoid.WalkSpeed = CREATURE.ChaseSpeed
+	elseif isNew then
 		c.quiet = reason == "doubleback" or (reason == "player" and rng:NextNumber() < AI.StalkChance)
 		setEyes(c, not c.quiet)
 		c.humanoid.WalkSpeed = c.quiet and CREATURE.PatrolSpeed or CREATURE.SearchSpeed
@@ -1343,6 +1337,9 @@ local function chaseStep(c, now, seen)
 	if now - c.chaseStarted < AI.ChaseWindup then
 		speed = speed - AI.WindupSlowdown
 	end
+	if outOfBattery(target) then
+		speed = speed + (NO_BATTERY.ExtraSpeed or 4)
+	end
 	if c.humanoid.WalkSpeed ~= speed then
 		c.humanoid.WalkSpeed = speed
 	end
@@ -1531,6 +1528,46 @@ local function patrolStep(c, now)
 	end
 end
 
+-- Someone has no battery left: the first time it drops what it is doing and goes for them;
+-- then, every so often, it sniffs them out again. Returns true if it has just set off.
+local function huntInTheDark(c, now)
+	local prey, preyDistance, first = nil, math.huge, false
+	for _, player in ipairs(playersIn(c.map)) do
+		local root = getRoot(player)
+		local humanoid = getHumanoid(player)
+		if not outOfBattery(player) then
+			c.darkNext[player] = nil
+			if player:GetAttribute("Hunted") then
+				player:SetAttribute("Hunted", false)
+			end
+		elseif root and humanoid and humanoid.Health > 0 and not hiddenIn[player] and not doomed[player]
+			and now >= (c.darkNext[player] or 0) then
+			local distance = (root.Position - c.root.Position).Magnitude
+			local isFirst = c.darkNext[player] == nil
+			if (isFirst and not first) or (isFirst == first and distance < preyDistance) then
+				prey, preyDistance, first = player, distance, isFirst
+			end
+		end
+	end
+	if not prey or c.state == "closet" then
+		return false
+	end
+	local every = NO_BATTERY.SniffEvery or 18
+	c.darkNext[prey] = now + (every > 0 and every or math.huge)
+	if first then
+		prey:SetAttribute("Hunted", true) -- CreatureClient: the scream
+		notify(prey, "Sin luz te huele. ¡Escóndete o busca una pila!")
+		if NO_BATTERY.Scream ~= false then
+			c.alert:Play()
+		end
+	end
+	if c.state == "chase" then
+		return false -- it already has someone: it just goes faster if it is them
+	end
+	startInvestigate(c, getRoot(prey).Position, "dark")
+	return true
+end
+
 local function think(c, dt)
 	local now = os.clock()
 	if c.state == "cooldown" then
@@ -1541,6 +1578,10 @@ local function think(c, dt)
 				startPatrol(c)
 			end
 		end
+		return
+	end
+
+	if NO_BATTERY.Enabled ~= false and huntInTheDark(c, now) then
 		return
 	end
 
@@ -1604,12 +1645,28 @@ local function updateFootsteps(c)
 	elseif not moving and c.footsteps.IsPlaying then
 		c.footsteps:Stop()
 	end
-	if c.state == "chase" then
+	local hurry = c.state == "investigate" and c.hurry and moving
+	if c.state == "chase" or hurry then
 		c.footsteps.PlaybackSpeed = 0.95
 	else
 		c.footsteps.PlaybackSpeed = 0.6
 	end
 	c.footsteps.Volume = c.quiet and 0.3 or 0.9 -- stalking, you can barely hear it coming
+
+	-- How the clients move its limbs (CreatureClient)
+	local mode = "walk"
+	if c.state == "chase" or hurry then
+		mode = "chase"
+	elseif c.state == "cooldown" then
+		mode = "reach"
+	elseif c.quiet or c.state == "closet" then
+		mode = "stalk"
+	elseif c.state == "investigate" and not moving then
+		mode = "stare"
+	end
+	if c.model:GetAttribute("Mode") ~= mode then
+		c.model:SetAttribute("Mode", mode)
+	end
 end
 
 local function updateDistances(c)
@@ -1705,6 +1762,7 @@ local function spawnCreature(info)
 		awareness = weakTable(),       -- [player] = 0..1
 		lastVisible = weakTable(),     -- [player] = last time it truly saw them
 		knownHidden = weakTable(),     -- [player] = closet it saw them get into
+		darkNext = weakTable(),        -- [player] = without battery: when it sniffs them out again
 		lastSeenPos = nil,
 		lastSeenVel = nil,
 		lastSeenTime = 0,
@@ -1799,6 +1857,15 @@ local function setupMap(map)
 	map:GetAttributeChangedSignal("State"):Connect(onState)
 	onState()
 
+	-- The basement opens: from now on it also roams the maze
+	map:GetAttributeChangedSignal("MazeOpen"):Connect(function()
+		local c = info.creature
+		if c and not info.ended then
+			c.points = patrolPoints(map)
+			c.visited = {}
+		end
+	end)
+
 	-- The exit opens: the crash is heard across the whole building and it heads there
 	map:GetAttributeChangedSignal("ExitOpen"):Connect(function()
 		if map:GetAttribute("ExitOpen") == true and map:GetAttribute("State") == "running" and info.lastFusePos then
@@ -1828,6 +1895,7 @@ local function onInMatchChanged(player)
 		release(player, false) -- if they were hiding, release them (MatchServer will move them)
 		doomed[player] = nil
 		player:SetAttribute("Chased", false)
+		player:SetAttribute("Hunted", false)
 		player:SetAttribute("CreatureDistance", 999)
 	end
 end
@@ -1870,6 +1938,7 @@ end
 local function onPlayerAdded(player)
 	player:SetAttribute("Hidden", false)
 	player:SetAttribute("Chased", false)
+	player:SetAttribute("Hunted", false)
 	player:SetAttribute("CreatureDistance", 999)
 	player:GetAttributeChangedSignal("InMatch"):Connect(function()
 		onInMatchChanged(player)
