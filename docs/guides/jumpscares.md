@@ -1,7 +1,8 @@
-# Jumpscares · Dec 12, 2026
+# Jumpscares
 
-When The Stalker catches you, The Musguero sees you or you step on a trap, a face lunges at
-you full screen:
+A face lunges at you full screen when The Stalker catches you, when you light up The Musguero
+with your flashlight, when you step on a trap, when your battery runs out and at the end of the
+escape sequence:
 - **Sound:** a distorted scream and a low thud.
 - **Image:** it shakes and spins, splits into strips, separates into red and blue and
   flickers.
@@ -10,20 +11,20 @@ you full screen:
 
 Only the affected player sees it: in multiplayer the others see nothing.
 
-**Already installed** in `NocheDeEscarcha_Pesadilla_fase5_optimizado.rbxlx` (repository
-root). Copy of the place from before: `backups/2026-12-12_before_jumpscare/`.
+**Already installed** in `NocheDeEscarcha_Pesadilla_fase6_hospital.rbxlx` (repository root).
 
 | Where | Type | Name | Repository path | What it does |
 |---|---|---|---|---|
-| ReplicatedStorage | ModuleScript | `Jumpscare` | `shared/ReplicatedStorage/Jumpscare.lua` | Draws the jumpscare and sends it from the server (new) |
-| ServerScriptService | Script | `JumpscareServer` | `backend/ServerScriptService/JumpscareServer.lua` | Creates the channel and handles traps (new) |
-| StarterPlayer > StarterPlayerScripts | LocalScript | `JumpscareClient` | `frontend/StarterPlayer/StarterPlayerScripts/JumpscareClient.lua` | Receives jumpscares, preloads them and adds the J test key (new) |
-| ReplicatedStorage | ModuleScript | `GameConfig` | `shared/ReplicatedStorage/GameConfig.lua` | New `GameConfig.Jumpscare` section at the end |
-| StarterPlayerScripts | LocalScript | `CreatureClient` | `frontend/StarterPlayer/StarterPlayerScripts/CreatureClient.lua` | The catch uses the new jumpscare |
-| StarterPlayerScripts | LocalScript | `MusgueroClient` | `frontend/StarterPlayer/StarterPlayerScripts/MusgueroClient.lua` | Uses the new jumpscare and is no longer silent |
+| ReplicatedStorage | ModuleScript | `Jumpscare` | `shared/ReplicatedStorage/Jumpscare.lua` | Draws the jumpscare and sends it from the server |
+| ServerScriptService | Script | `JumpscareServer` | `backend/ServerScriptService/JumpscareServer.lua` | Creates the channel and handles traps |
+| StarterPlayer > StarterPlayerScripts | LocalScript | `JumpscareClient` | `frontend/StarterPlayer/StarterPlayerScripts/JumpscareClient.lua` | Receives jumpscares, preloads them and adds the J test key |
+| ReplicatedStorage | ModuleScript | `GameConfig` | `shared/ReplicatedStorage/GameConfig.lua` | The `GameConfig.Jumpscare` section, at the end |
+| StarterPlayerScripts | LocalScript | `CreatureClient` | `frontend/StarterPlayer/StarterPlayerScripts/CreatureClient.lua` | Shows it when the creature catches you and when your battery runs out |
+| StarterPlayerScripts | LocalScript | `MusgueroClient` | `frontend/StarterPlayer/StarterPlayerScripts/MusgueroClient.lua` | Shows it when you light up The Musguero |
+| StarterPlayerScripts | LocalScript | `EscapeClient` | `frontend/StarterPlayer/StarterPlayerScripts/EscapeClient.lua` | The last scare of the escape sequence |
 
-If you remove the `Jumpscare` module or set `Enabled = false`, the old simple jumpscares
-come back.
+With `Enabled = false`, The Stalker and The Musguero show a simpler jumpscare and the rest show
+nothing.
 
 ## Using your own image
 
@@ -50,26 +51,29 @@ come back.
   afterwards) and `ImageScaleType`: `"Crop"` fills the screen and `"Fit"` shows it whole.
 - **Effects:** `ShakeIntensity`, `CameraShake`, `Glitch`, `RedScreen` and `Flashes`. With
   `Flashes = false` there are no flashes or flickering, best for light-sensitive players.
-- **Per jumpscare:** in `Profiles` (`Acechador`, `Musguero`, `Trampa`), each one can override
-  any value. In `Text`, `{criatura}` is replaced with the creature's name.
+- **Per jumpscare:** in `Profiles` (`Acechador`, `Musguero`, `Trampa`, `SinBateria`, `Salida`),
+  each one can override any value. In `Text`, `{criatura}` is replaced with the creature's name.
 - The default screams are free Creator Store audios, chosen because they load and are loud
   from the very start. Listen to them and replace them if you want others.
 
 ## Triggering a jumpscare
 
-- **Trap without code:**
+- **Trap without code** (every match already has 2 in the basement, in different places):
   1. Create a Part.
-  2. Set `Transparency = 1`, `CanCollide` off and `Anchored` on.
+  2. Set `Transparency = 1`, `CanCollide` off, `Anchored` on and leave `CanTouch` on.
   3. In **Properties → Tags**, add the `JumpscareTrigger` tag.
   4. Optional attributes: `Profile` (string), `Text` (string), `Once` (bool; by default it
-     only fires once per player) and `Cooldown` (number).
-  5. For it to appear in every match, the trap must go inside the map:
-     - Take the map out as explained in "Placing the fuses wherever you want" in
-       [phases/phase-3](../../phases/phase-3/README.md).
-     - Put the Part inside the map.
-     - Move the map back to `ServerStorage > Maps`.
+     only fires once per player) and `Cooldown` (number: with `Once` off, seconds until it can
+     fire again for the same player).
+  5. For it to appear in every match, the trap must go inside the hospital's model:
+     - Build the hospital in Workspace, as explained in
+       [Changing the map](hospital.md#changing-the-map).
+     - Put the Part inside the `Hospital` model, in the rooms, the corridors or reception: the
+       basement's walls change in every match and could cover it.
+     - Move `Hospital` to `ServerStorage > Maps` and save.
 
-     A loose trap in the lobby's Workspace also works.
+     It only fires for the players of that match, and never for someone hiding in a closet.
+     A loose trap in Workspace also works, for the lobby (it is built around `0, 0, 160`).
 - **From a Script:**
   `require(game.ReplicatedStorage.Jumpscare).Play(player, "Trampa", { Text = "NO MIRES" })`.
   `PlayAll("Trampa")` sends it to everyone.
